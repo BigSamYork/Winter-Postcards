@@ -1,0 +1,48 @@
+31 / Lantern Village — photographic and motion credits
+
+A fictional blue-hour common. It is not a photograph of a single real place.
+Both primary photographs were made with real cameras and are dedicated to the
+public domain. No Mountain Avenue imagery, generative service, or remote input
+upload was used. No assertion of public-domain status for the finished collage
+or for other project material.
+
+Brick cottages, windows, New Year's snow, hedges and bare trees:
+Cbaile19, "Chatham Village, 2001-01-01, 01", Pittsburgh, 1 January 2001.
+Own work, explicitly CC0 1.0. Art/Chatham.jpg preserves the 3840-pixel Commons
+distribution; the original was scanned at 5628 x 3823.
+https://commons.wikimedia.org/wiki/File:Chatham_Village,_2001-01-01,_01.jpg
+https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Chatham_Village%2C_2001-01-01%2C_01.jpg/3840px-Chatham_Village%2C_2001-01-01%2C_01.jpg
+
+Timber workshop, chimney pot, fence, snow lip and distant mountain shoulder:
+Simon Mumenthaler, "Klosters Parsenn resort", Klosters, Switzerland,
+31 January 2017. Published to Unsplash BEFORE its 5 June 2017 license change.
+The archived listing and Commons file page document the original CC0 1.0
+dedication; this is not a claim that modern Unsplash images are CC0.
+Art/Parsenn.jpg preserves the 3840-pixel Commons distribution of this photograph.
+https://commons.wikimedia.org/wiki/File:Klosters_Parsenn_resort_(Unsplash).jpg
+https://web.archive.org/web/20170428181920/https://unsplash.com/photos/LRnfFgKdVSI
+https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Klosters_Parsenn_resort_%28Unsplash%29.jpg/3840px-Klosters_Parsenn_resort_%28Unsplash%29.jpg
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Winter road surface: an off-water, snow-only patch of local project photo
+22-Glacier-Alpenglow-Clearing. Glacier National Park / U.S. National Park
+Service, "Winter Ice on Lake McDonald", 10 February 2019. Public domain.
+https://commons.wikimedia.org/wiki/File:Winter_Ice_on_Lake_McDonald_(48490408802).jpg
+https://www.flickr.com/photos/glaciernps/48490408802
+Two illuminated spruce silhouettes: separate trees from the local project
+04-Cathedral-Valley (Park1.png). Wreath/bow: a matted detail from local
+10-Wreath-Cabin (Park2.png). See Photos/Park-Plates-1/Catalog.json. Their
+existing project rights are unchanged; these two donors are NOT asserted CC0.
+Art/inputs.json fingerprints every input actually used by the composite.
+
+Cast IDs 5, 6 and 7 use the existing Cast/Build/cast.pak bindings, adapted
+from MakeHuman's CC0 core geometry, face/skin and clothing, via RibbonRink
+and WinterJourney/Cast. Their knitwear, winter soles, the suspended brass
+lantern (10), and wrapped parcel (16) are existing project-authored assets.
+No separate geometry pack, renderer, or third-party animation is included.
+https://static.makehumancommunity.org/about/license.html
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+
+Original work for this card: the spatial composition, mattes, blue-hour and
+snow grades, window and catenary lighting, stage blocking, hand-to-hand
+animation, wind-advected chimney wisps and passing window occupant.

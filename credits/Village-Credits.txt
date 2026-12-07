@@ -1,0 +1,76 @@
+VILLAGE / ART AND PHOTOGRAPHIC PROVENANCE
+
+These fictional settings are new local photographic composites, not documentary
+photographs of a real market, railway station, or railway in a national park.
+The complete plates are NOT represented as public-domain photographs. No local
+image or asset was uploaded to construct or verify this module.
+
+24. Evergreen Station. Reframed, reversed forest from local Park Plates 1
+02-Blue-Hour-Clearing (Park05.png); depot building manually matted from
+03-Lantern-Court (Park06.png). Ground shadow and relit photographic snow.
+25. Lantern Market. Reframed 11-Mountain-Avenue (Park271.png). A perspective
+and luminance composite replaces the exposed street with local-lit packed snow;
+shops, streetlights, mountain and kerbs originate in the project photograph.
+26. Cutter Lane. Reversed 04-Cathedral-Valley (Park1.png); its original
+Christmas trees and canyon remain. The former foreground terrace survives only
+on the untouched bottom layer of Artwork/26-Cutter-Lane.xcf. A horizontal
+perspective transform of snow from Cathedral Valley itself replaces the cliff;
+a second feathered exposure returns light to the nearer snow. Both mattes,
+the original plate, and the hidden placement guide are editable in the XCF.
+28. Wreath Door. Local 10-Wreath-Cabin (Park2.png) is unchanged in its library.
+New plate reconstructs only the upper part of its real door by sampling clear
+glass, muntins, header and stiles from that same frame; mask marks the threshold.
+The donor project plates originate in the project's Park-Plates-1/Catalog.json;
+that catalog records the input hashes. Build/plate-inputs.json additionally
+identifies the exact prepared donor files. No new rights are asserted in them.
+
+Real foreground snow for 24, 25 and the original base of 26 comes from the snow-only terrace in local
+22-Glacier-Alpenglow-Clearing, NOT its lake, buildings or mountains. The terrace
+was built from Glacier National Park / National Park Service, "Winter Ice on
+Lake McDonald", February 10, 2019, GlacierNPS Flickr photo 48490408802.
+The file page identifies the photographer and the U.S. National Park Service
+public-domain status; its Flickr license review confirmed the Public Domain Mark.
+https://commons.wikimedia.org/wiki/File:Winter_Ice_on_Lake_McDonald_(48490408802).jpg
+https://www.flickr.com/photos/glaciernps/48490408802
+Reference original SHA-256, from local Park-Plates-1/Glacier-Staging.json:
+bc000a3117ac93257700e1c286d3411586edfb630175d0c257c4172055e30253
+No National Park Service endorsement implied.
+
+People: re-used offline RibbonRink/Build/rink.pak, SHA-256
+0dd12c4b7214f67c1ea0bae559556d94b0cab321acb767f5a3999fec6773b82c.
+MakeHuman CC0 core anatomical geometry, skin photographs/atlases, clothing,
+eyes, hair, eyebrows and weights, adapted via the project's Ribbon Rink cast.
+Project-authored fitted boots/cowl and knit headwear also derive from that
+cast. Skate blades and struts are excluded. This module remaps the materials,
+uses winter soles, derives fingertip contact landmarks and adds a separately
+proportioned child mesh with knitted cap. No legacy billboard sprites are used.
+https://static.makehumancommunity.org/about/license.html
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+
+Equine motion reference: Eadweard Muybridge, Animal Locomotion, plate 567
+(1887), "A horse walking, pulling something", Wellcome Collection 2010692i,
+Public Domain Mark. Artwork/Muybridge-567.jpg is a reference print, not a game
+sprite. The harnessed horse keeps support through the whole observed walk;
+the carpus advances as the cannon folds back, the hind hock folds the other
+way and the poll moves much less than the recovering hoof. The production
+motion is an independent analytic interpretation, not extracted marker data.
+https://wellcomecollection.org/works/cbrm7j49
+https://iiif.wellcomecollection.org/image/B20106920.JP2/full/1100,/0/default.jpg
+
+Equine coat: BLM Nevada, "Bay Horse", 17 August 2021. Credit: Bureau of
+Land Management / Nevada. Commons identifies the government work as US public
+domain; Flickr lists CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/).
+No endorsement implied. Original SHA-256:
+67509ea416468aca10c885ca23e4df3a8fc6c1b511ca27a42fc2a036e724142f
+https://www.flickr.com/photos/blmnevada/51440887740
+https://commons.wikimedia.org/wiki/File:Bay_Horse_(51440887740).jpg
+Artwork/bay-flank.png is a resampled coat-only crop, dock to brisket.
+horsehair.py redistributes its photographic tonal/nap pattern by girth,
+removes part of the source lighting and grades the albedo/normal by body
+region. The mane, forelock, tail and geometry are original, not cutouts.
+
+Original for this module: locomotive and mechanical rig, cast-iron/mahogany
+coachwork, equine geometry/harness, carriage, toboggan, stage fixtures, market
+goods, fir wreath, procedural albedo and normal maps, seasonal sign designs,
+smoke texture, staging and poses. Signs are original fictional names in raster
+lettering rendered locally with Georgia; no font files are redistributed.

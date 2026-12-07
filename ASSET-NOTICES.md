@@ -1,0 +1,10 @@
+# Asset notices
+
+The repository's MIT license applies to the original software source, not to the underlying photographs, illustrations, textures, character assets, or other media in an executable, preview, or study image.
+
+- **Park artwork and photographic composites:** Distributed with permission in the finished Winter Postcards show and previews. No separate MIT or public-domain license is granted here for those images or composites.
+- **MakeHuman core assets:** The human rigs, skin, clothing, and hair are adapted from CC0 system assets. See the [MakeHuman license statement](https://static.makehumancommunity.org/about/license.html).
+- **Location photography, snow, and horse coat:** Attribution, public-domain/CC0 sources, modifications, and the BLM horse coat's CC BY 2.0 credit are detailed in [Village credits](credits/Village-Credits.txt), [Lantern Village credits](credits/Lantern-Village-Credits.txt), and [Wildlife credits](credits/Wildlife-Credits.txt). These credits do not assert that a finished composite is public domain.
+- **Study references:** References used to understand gait or fur are identified in the studies and credits. Referenced third-party polar bear photographs are not included. Typography in the finished scene is rasterized; no commercial font files are distributed.
+
+Keep the accompanying credits and notices with redistributed copies. Nothing in this notice restricts rights already granted under a third-party license or in a public-domain work. No affiliation or endorsement by the credited organizations is implied.

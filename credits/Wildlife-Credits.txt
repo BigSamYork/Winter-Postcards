@@ -1,0 +1,63 @@
+23 Arctic Shore | photographic composite
+========================================
+This is a scenic composite, not a documentary photograph of a single
+location. The Arctic Ocean sea ice across the middle is an actual Arctic
+photograph. The warm horizon and foreground relief use other polar photographs.
+
+Source\alligator.jpg
+  "Alligator Ice" (12 August 2009), Arctic Ocean.
+  Patrick Kelley, U.S. Coast Guard; published by the U.S. Geological Survey.
+  Source: https://www.flickr.com/photos/usgeologicalsurvey/4370258427/
+  Rights: CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
+  Verified file: https://commons.wikimedia.org/wiki/File:Alligator_Ice_(4370258427).jpg
+  SHA256 279e5c54540880fcf3ca7a7750a45ff137265e445289e5a544d2a4117aa137d1
+  Cropped, perspective-compressed and colour matched for the floes and lead.
+
+Source\ross-noaa.jpg
+  "Open water within the sea ice pack", NOAA Corps Collection, corp2537.
+  Michael Van Woert, NOAA NESDIS/ORA; Ross Sea, Antarctica, January 1999.
+  Rights: U.S. federal public-domain work, PD-USGov-NOAA.
+  Verified file: https://commons.wikimedia.org/wiki/File:Open_water_within_the_sea_ice_pack._-_NOAA.jpg
+  SHA256 779bcaba5b818367bc494b31d534ab39aa5eac36b4a4b6a046fa8bab6c313e25
+  Leveled and cropped for the dusk sky, sun and distant pack.
+
+Source\sastrugi1.png
+  "Sastrugi 1", Herbert George Ponting (1870-1935), 21 February 1911.
+  Published in Scott's Last Expedition. Public domain in the United States
+  (published before 1931) and life-plus-70 jurisdictions.
+  Verified file: https://commons.wikimedia.org/wiki/File:Sastrugi_1_(Scott%27s_Last_Expedition).png
+  Rights record: https://creativecommons.org/publicdomain/mark/1.0/
+  SHA256 8f88664d367e2a52bbcce5268e4ed32feffb44c211833612798bff07d9042203
+  Cropped, toned and graded to make the near wind-carved snowbank.
+
+No endorsement by a photographer or agency is implied. The original source
+files are bundled for reproducible offline compositing. The near wet rim
+comes from Kelley's Arctic photograph: Ponting's wind ridges blend onto its
+existing snowy tongues, leaving their slush, edge relief and narrow water
+openings visible. The selection matte and placement were authored here. Existing
+Cathedral Valley and other full player photos are not redistributed by this module.
+
+All animal meshes, fur locks, antlers, hooves, articulated wings, tack, cap,
+material colour/normal textures, animation and rig code were authored in this
+module. No stock character meshes, game assets, animal cutouts, or third-party
+animal textures are embedded in wildlife.pak.
+
+1.3 woodland cards: four selected local photographic trees; no new external
+images or generated stock trees. Park-Plates-1\Backgrounds native masters:
+  02-Blue-Hour-Clearing.png (cabin; original Park05, also cropped to print 29)
+  SHA256 ecdac52b049075d4b0f753cd92bb3b3724271d3a3b2aaa276fde3c04cb6d30f3
+  04-Cathedral-Valley.png (both lit conifers are from the Cathedral clearing)
+  SHA256 e7c89564fa016b5d8520210e661771aefbd1a15289d9644534f008165ab3c47a
+The isolated boughs, snow bases, alpha stencils and card geometry were prepared
+here for the local player; the existing Park Plates terms still apply.
+
+1.4 polar coat reference (visual study only; photographs NOT embedded):
+US Fish & Wildlife Service, polar bear species profile, adult and young bear
+in Arctic National Wildlife Refuge (banner photograph):
+https://www.fws.gov/species/polar-bear-ursus-maritimus
+Polar Bears International, "Adaptations and Characteristics", two-layer coat:
+https://polarbearsinternational.org/polar-bears/polar-bear-facts/adaptations-characteristics/
+The photographed bodies retain broad ivory-lit planes, short facial hair,
+fine directional edges and darker, cooler undersides; they do not have rows
+of scalloped white locks. The revised coat textures, guard fibres and shader
+are original, generated for these rigs; neither photograph was traced or sampled.

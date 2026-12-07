@@ -1,0 +1,180 @@
+#pragma once
+// Included in winter::town, after the cast rig and its planted-step solver.
+namespace snow_game {
+constexpr float exchange=4.5f,ballSize=.85f,gravity=9.81f;
+struct Patch {Story story;int plate;float x,y,size;};
+constexpr Patch meadow{Story::Snowballs,29,660,490,1};
+constexpr Patch cameos[]={
+    {Story::Snowman,4,675,517,.44f},
+    {Story::Cutter,26,272,420,.51f},
+    {Story::Quiet,3,634,337,.164f}
+};
+struct Pitch {V center;float size;uint32_t key;};
+inline Pitch pitch(const Scene& s,const Patch& p){return {s.cam.ground(p.x,p.y),p.size,hash(s.seed^0xd1b54a35u)};}
+inline const Patch* invited(const Scene& s){
+    for(const auto& p:cameos)if(s.plate==p.plate&&s.story==p.story&&hash(s.seed^(p.plate*0x9e3779b9u))%4==0)return &p;
+    return nullptr;
+}
+inline float envelope(float t,float a,float b,float c,float d){return curve(t,a,b)*(1-curve(t,c,d));}
+inline float fraction(double x){return float(x-std::floor(x));}
+inline float byte01(uint32_t bits,int shift){return ((bits>>shift)&255)/255.f;}
+inline int shooter(const Pitch& g,int64_t n){
+    uint32_t i=uint32_t(n);return int((i^hash(g.key+(i>>1)*0x9e3779b9u))&1);
+}
+struct Beat {int who;bool caught;float release,toMark,dodge;};
+inline Beat beat(const Pitch& g,int64_t n){
+    auto h=hash(g.key^uint32_t(n)*0xe21e1ac3u);int who=shooter(g,n);
+    return {who,shooter(g,n+1)!=who&&h%4==0,1.78f+1.04f*byte01(h,0),.46f+.09f*byte01(h,8),.43f+.10f*byte01(h,16)};
+}
+struct FeetClock {float loop,phase,step,stepPhase,side;};
+struct Rally {
+    Pitch g;int64_t n;Beat b;bool carried;FeetClock feet[2];V set,mark;float escape,aimYaw;
+    Rally(const Pitch& p,int64_t i):Rally(p,i,beat(p,i)){}
+    Rally(const Pitch& p,int64_t i,Beat event):g(p),n(i),b(event),carried(beat(g,n-1).caught){
+        for(int k=0;k<2;k++){
+            auto h=hash(g.key+0x664790b5u*(k+1));
+            float loop=4.8f+1.63f*k+1.3f*byte01(h,8),step=.385f+.038f*k+.023f*byte01(h,16);
+            double t=n*double(exchange);
+            feet[k]={loop,fraction(t/loop+byte01(h,0)),step,fraction(t/step+byte01(h,24)),((g.key^k)&1)?1.f:-1.f};
+        }
+        set=roam(b.who,b.release);mark=roam(1-b.who,b.release);
+        escape=mark.z>.19f?-1.f:mark.z<-.19f?1.f:((hash(g.key+uint32_t(n))&4)?1.f:-1.f);
+        aimYaw=yawTo(mark-set);
+    }
+    // Separate child clocks continue underneath the throw. A checks inward,
+    // B lingers wide; there is no paired switch of ends or shared run ramp.
+    V roam(int k,float t)const{
+        auto& f=feet[k];float u=fraction(f.phase+t/f.loop);
+        float in=envelope(u,.01f,.25f,.38f,.73f);
+        float hook=envelope(u,.035f,.22f,.26f,.46f)-envelope(u,.48f,.67f,.72f,.97f);
+        return {f.side*(1.69f-.75f*in),0,f.side*(.15f+(.34f+.08f*k)*hook)};
+    }
+    float phase(int k,float t,int h=0)const{return fraction(feet[k].stepPhase+t/feet[k].step+.5f*h);}
+    Path path(int k,float t)const{
+        // Foot strike targets may fall outside this event even on a random seek.
+        if(t<0)return Rally(g,n-1).path(k,t+exchange);
+        if(t>=exchange)return Rally(g,n+1).path(k,t-exchange);
+        float d=t-b.release,side=feet[k].side;V p=roam(k,t);
+        float yaw=-side*(1.42f+.11f*(p.z*side));
+        if(k==b.who){
+            float plant=envelope(d,-1.65f,-1.15f,.19f,.94f);
+            p=mix(p,set,plant);
+            p.x+=side*(.10f*envelope(d,-.67f,-.29f,-.20f,.02f)-.12f*envelope(d,-.22f,.07f,.24f,.75f));
+            yaw+=std::remainder(aimYaw-yaw,2*pi)*plant;
+        }else{
+            float brace=envelope(d,-.86f,-.35f,.60f,1.40f);
+            p=mix(p,mark,brace);
+            float fake=envelope(d,-.91f,-.55f,-.49f,-.18f);
+            float evade=envelope(d,-.17f,b.toMark-.025f,b.toMark+.11f,1.38f);
+            p.z+=escape*((b.caught?.095f:b.dodge)*evade-.10f*fake);
+            p.x+=side*(b.caught?-.065f:.095f)*evade;
+            float face=aimYaw+pi;
+            yaw+=std::remainder(face-yaw,2*pi)*brace+.19f*escape*side*evade;
+        }
+        return {g.center+p*g.size,yaw};
+    }
+    Rig player(int k,float t)const{
+        bool attack=k==b.who;float d=t-b.release;auto here=path(k,t);
+        Rig r(k,here.p,here.yaw,g.size);
+        float speed=sat(len(path(k,t+.018f).p-path(k,t-.018f).p)/(.036f*g.size*1.45f));
+        const auto& clock=feet[k];float u0=phase(k,t),pump=speed*std::sin(2*pi*u0);
+        int first=u0>=.5f?0:1;float firstPhase=first?u0+.5f:u0,half=.5f*clock.step;
+        float at=t+(.28f-firstPhase)*clock.step;Path marks[6];
+        for(int i=0;i<6;i++)marks[i]=path(k,at+(i-1)*half);
+        auto foot=[&](int h){
+            float u=h==first?firstPhase:firstPhase-.5f;int i=h==first?1:2;
+            auto stamp=[&](int j){
+                auto p=marks[j];Rot turn=ry(p.yaw);float side=h?-1.f:1.f;
+                // For a lateral cut, place the outside boot a little wider on
+                // the snow. Adjacent opposite-foot strikes must have separate
+                // lanes even while the pelvis crosses the old planted mark.
+                V axis=turn.x*side;
+                float spread=std::max({0.f,dot(marks[j-1].p-p.p,axis),dot(marks[j+1].p-p.p,axis)});
+                return p.p+axis*(.145f*g.size+.54f*spread)+turn.z*(side*.065f*g.size);
+            };
+            auto a=stamp(i),z=stamp(i+2);float v=sat((u-.56f)/.44f),arc=std::sin(pi*v);
+            V p=mix(a,z,ease(v));p.y=std::min(.105f*g.size,.28f*len(z-a))*arc*arc;
+            return r.local(p);
+        };
+        float scoop=attack&&!carried?envelope(d,-1.64f,-1.27f,-1.13f,-.75f):0;
+        float load=attack?envelope(d,-.68f,-.31f,-.105f,.05f):0;
+        float snap=attack?envelope(d,-.105f,.05f,.14f,.51f):0;
+        float crossBody=attack?envelope(d,.08f,.30f,.41f,.84f):0;
+        float dodge=!attack&&!b.caught?envelope(d,-.16f,.31f,.52f,1.03f):0;
+        float reach=!attack&&b.caught?envelope(d,-.08f,b.toMark-.08f,b.toMark,b.toMark+.24f):0;
+        float give=!attack&&b.caught?envelope(d,b.toMark,b.toMark+.19f,b.toMark+.28f,b.toMark+.52f):0;
+        float hold=attack?(carried?1.f:curve(d,-1.13f,-.76f))*(1-curve(d,-.66f,-.31f)):
+            b.caught?curve(d,b.toMark,b.toMark+.22f):0;
+        float tilt=feet[k].side*escape*dodge;
+        r.begin(foot(0),foot(1),.037f+.303f*scoop+.23f*dodge+.049f*load+.036f*speed,
+                .075f+1.68f*scoop+.54f*dodge+.13f*speed+.17f*crossBody,
+                .76f*load-.48f*snap-.62f*crossBody-.11f*pump,.20f*load-.13f*snap-.075f*pump,
+                .66f*scoop+.19f*dodge-.13f*reach,.59f*pump+3.0f*tilt);
+        for(int h=0;h<2;h++){
+            float side=h?-1.f:1.f;V sh=r.shoulder(h),hand=r.rest(h,side*.18f*pump)+V{0,.08f*speed,0};
+            hand=mix(hand,{sh.x*.69f,.052f,sh.z+.02f},scoop);
+            hand=mix(hand,sh+V{-side*.07f,-.18f,.18f},hold*(h?.60f:1.f));
+            hand=mix(hand,sh+V{-side*.09f,.04f,.29f},reach);
+            hand=mix(hand,sh+V{-side*.06f,-.14f,.115f},give);
+            hand=mix(hand,sh+V{side*.135f,.095f,.095f},dodge*(h?.92f:.71f));
+            if(!h){
+                // During the short forward stroke interpolate directly FROM the
+                // loaded hand (not from rest); let the mitten pass the release.
+                float throwing=attack?envelope(d,-.68f,-.31f,.14f,.51f):0;
+                V stroke=mix(V{.085f,.14f,-.215f},V{-.03f,.18f,.37f},curve(d,-.105f,.05f));
+                hand=mix(hand,sh+stroke,throwing);
+                hand=mix(hand,sh+V{-.16f,-.095f,.225f},crossBody);
+            }else{
+                hand=mix(hand,sh+V{-.04f,.015f,.28f},load);
+                hand=mix(hand,sh+V{-.14f,-.12f,-.13f},snap);
+            }
+            r.palm(h,hand);
+        }
+        return r;
+    }
+};
+inline Path track(const Pitch& g,int k,int64_t n,float t){return Rally(g,n).path(k,t);}
+inline Rig player(const Pitch& g,int k,int64_t n,float t){return Rally(g,n).player(k,t);}
+struct Flight {
+    V start,velocity;float down,duration;
+    V at(float t)const{return start+velocity*t-V{0,.5f*down*t*t,0};}
+};
+inline Flight flight(const Rally& a){
+    auto b=a.b;float t=b.toMark,g=gravity*a.g.size;
+    V start=a.player(b.who,b.release).tip[0];
+    // Misses pass THROUGH the original lower-coat mark; gravity carries the
+    // same ball past the ducking child. There is no homing or ground-target lob.
+    V mark=b.caught?a.player(1-b.who,b.release+t).tip[0]:a.g.center+(a.mark+V{0,.65f,0})*a.g.size;
+    V v=(mark-start)*(1/t)+V{0,.5f*g*t,0};
+    float contact=.064f*ballSize*a.g.size;
+    float end=b.caught?t:(v.y+std::sqrt(v.y*v.y+2*g*(start.y-contact)))/g;
+    return {start,v,g,end};
+}
+inline V landing(const Pitch& g,int64_t n,const Beat& b){
+    auto f=flight(Rally(g,n,b));return f.at(f.duration);
+}
+inline void draw(const Pitch& g,double clock,std::vector<Draw>& out){
+    int64_t n=int64_t(std::floor(clock/exchange));float t=float(clock-n*double(exchange));
+    Rally a(g,n);auto b=a.b;float d=t-b.release;auto left=a.player(0,t),right=a.player(1,t);
+    left.emit(out);right.emit(out);auto ball=[&](V p,float size){prop(out,9,p,size*ballSize*g.size);};
+    if(d<0){
+        float size=a.carried?1.f:curve(d,-1.28f,-1.04f);
+        if(size>.001f)ball((b.who?right:left).tip[0],size);
+    }else if(b.caught&&d>=b.toMark)ball((b.who?left:right).tip[0],1);
+    else if(d<1.30f){
+        auto f=flight(a);
+        if(d<f.duration)ball(f.at(d),1);
+        else if(!b.caught&&d<f.duration+.32f){
+            float u=(d-f.duration)/.32f;V p=f.at(f.duration);p.y=0;
+            auto& powder=prop(out,18,p,g.size*(.23f+.94f*curve(u,0,.86f)),float(g.key%179));
+            powder.opacity=1-ease(u);powder.shadow=false;
+        }
+    }
+}
+}
+inline void snowballs(const Scene& s,std::vector<Draw>& out){
+    if(s.story==Story::Snowballs&&s.plate==29)snow_game::draw(snow_game::pitch(s,snow_game::meadow),s.time,out);
+}
+inline void backgroundSnowballs(const Scene& s,std::vector<Draw>& out){
+    if(auto p=snow_game::invited(s))snow_game::draw(snow_game::pitch(s,*p),s.time+.25*(s.seed%46),out);
+}
