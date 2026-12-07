@@ -1,0 +1,31 @@
+name: Native macOS
+on:
+  workflow_dispatch:
+  push:
+    branches: ['macos/native-1.4.3']
+permissions:
+  contents: read
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  platform:
+    name: Native scene clock (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check host and both CPU targets
+        run: |
+          xcodebuild -version
+          xcrun --show-sdk-version
+          xcrun clang++ -std=c++17 -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 macos/tests/clock.cpp -o "$RUNNER_TEMP/clock"
+          lipo -verify_arch x86_64 arm64 "$RUNNER_TEMP/clock"
+          "$RUNNER_TEMP/clock"
+          swift -e 'import Metal; print("Visible Metal devices:", MTLCopyAllDevices().map { $0.name })'
