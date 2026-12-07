@@ -53,28 +53,26 @@ struct Journey:workshop::Glacier{
     Target atmospheric,outgoing;JourneyClock clock{0};double previous=-1;bool initialized=false;
     int savedHold=-1;std::vector<Draw> actorsHere;std::wstring cueLabel;double labelUntil=-1;
     static constexpr const wchar_t* pref=L"Software\\Christmas Lantern II";
-    Journey(HWND win,int width,int height):Glacier(win,width,height){
+    Journey(Host win,int width,int height):Glacier(win,width,height){
         programs[0]={meshVS,meshPS,icePS};
-        auto vs=[&](int id,auto& shader){Blob b(id);require(device->CreateVertexShader(b.data,b.size,nullptr,&shader),"Journey vertex shader");};
-        auto ps=[&](int id,auto& shader){Blob b(id);require(device->CreatePixelShader(b.data,b.size,nullptr,&shader),"Journey pixel shader");};
-        vs(112,programs[1].vs);ps(113,programs[1].ps);ps(115,programs[1].composite);
-        vs(122,programs[2].vs);ps(123,programs[2].ps);ps(125,programs[2].composite);ps(126,skyPS);ps(127,blendPS);
+        loadVS(112,programs[1].vs);loadPS(113,programs[1].ps);loadPS(115,programs[1].composite);
+        loadVS(122,programs[2].vs);loadPS(123,programs[2].ps);loadPS(125,programs[2].composite);loadPS(126,skyPS);loadPS(127,blendPS);
         std::vector<Actor> elves;loadLibrary(111,true,elves,otherMaps);std::move(elves.begin(),elves.end(),parked.begin());
         loadLibrary(149,false,photoTreeLibrary.models,photoTreeLibrary.maps);
-        Blob pit(150);hearth=texture(pit.data,UINT(pit.size),true,false);
-        Blob lettering(152);townSign=texture(lettering.data,UINT(lettering.size),true,false);
-        Blob river(153);riverField=texture(river.data,UINT(river.size),false,false);
-        Blob street(154);streetDepth=texture(street.data,UINT(street.size),false,false);
-        Blob ice(155);shoreIce=texture(ice.data,UINT(ice.size),true,false);
-        ps(151,workshopDay);
-        Blob snowData(147);snow.load(device.Get(),snowData.data,snowData.size);yetiSnow.create(device.Get());
+        auto pit=asset(150);hearth=texture(pit.data,UINT(pit.size),true,false);
+        auto lettering=asset(152);townSign=texture(lettering.data,UINT(lettering.size),true,false);
+        auto river=asset(153);riverField=texture(river.data,UINT(river.size),false,false);
+        auto street=asset(154);streetDepth=texture(street.data,UINT(street.size),false,false);
+        auto ice=asset(155);shoreIce=texture(ice.data,UINT(ice.size),true,false);
+        loadPS(151,workshopDay);
+        auto snowData=asset(147);snow.load(device.Get(),snowData.data,snowData.size);yetiSnow.create(device.Get());
         kidSnow.create(device.Get());
         hillSnow.create(device.Get());
-        Blob knit(148);sweater=texture(knit.data,UINT(knit.size),true,false);
+        auto knit=asset(148);sweater=texture(knit.data,UINT(knit.size),true,false);
         for(int k=0;k<3;k++)loadLibrary(131+k,false,libraries[k].models,libraries[k].maps);
         depot::mount(device.Get(),libraries[1].models,libraries[1].maps);
         shoreScarf=superior::installScarves(*this,libraries[2]);
-        Blob b(140);if(std::memcmp(b.take(8),"PLATES02",8))throw std::runtime_error("Invalid photographic library");
+        auto b=asset(140);if(std::memcmp(b.take(8),"PLATES02",8))throw std::runtime_error("Invalid photographic library");
         UINT count=b.u32();for(UINT i=0;i<count;i++){
             unsigned id=b.u32();if(!id||id>=plates.size()||plates[id].color)throw std::runtime_error("Invalid photo plate id");
             UINT nc=b.u32();auto c=b.take(nc);plates[id].color=texture(c,nc,true,false);
@@ -90,11 +88,13 @@ struct Journey:workshop::Glacier{
         D3D11_BLEND_DESC bd{};auto& blend=bd.RenderTarget[0];blend.BlendEnable=TRUE;blend.SrcBlend=D3D11_BLEND_SRC_ALPHA;blend.DestBlend=D3D11_BLEND_INV_SRC_ALPHA;
         blend.BlendOp=blend.BlendOpAlpha=D3D11_BLEND_OP_ADD;blend.SrcBlendAlpha=D3D11_BLEND_ONE;blend.DestBlendAlpha=D3D11_BLEND_INV_SRC_ALPHA;
         blend.RenderTargetWriteMask=D3D11_COLOR_WRITE_ENABLE_ALL;require(device->CreateBlendState(&bd,&alphaBlend),"Soft smoke blending");
+#ifndef WP_METAL
         DWORD value=0,bytes=sizeof(value);auto err=RegGetValueW(HKEY_CURRENT_USER,pref,L"SceneHold",RRF_RT_REG_DWORD,nullptr,&value,&bytes);
         if(err==ERROR_SUCCESS){
             if(value>90||value%10)throw std::runtime_error("Invalid saved scene hold in HKCU\\Software\\Christmas Lantern II");
             savedHold=int(value);
         }else if(err!=ERROR_FILE_NOT_FOUND&&err!=ERROR_PATH_NOT_FOUND)throw std::runtime_error("Unable to read saved scene hold");
+#endif
     }
     void init(uint32_t seed){
         clock=JourneyClock(seed);clock.settingSeconds=savedHold;initialized=true;
@@ -118,10 +118,13 @@ struct Journey:workshop::Glacier{
         }
         if(key=='A'||(key>='0'&&key<='9')||(key>=VK_NUMPAD0&&key<=VK_NUMPAD9)){
             int val=key=='A'?-1:int(key>=VK_NUMPAD0?key-VK_NUMPAD0:key-'0')*10;
-            if(val!=clock.settingSeconds){DWORD value=DWORD(val);
+            if(val!=clock.settingSeconds){
+#ifndef WP_METAL
+                DWORD value=DWORD(val);
                 LSTATUS err=val<0?RegDeleteKeyValueW(HKEY_CURRENT_USER,pref,L"SceneHold"):RegSetKeyValueW(HKEY_CURRENT_USER,pref,L"SceneHold",REG_DWORD,&value,sizeof(value));
                 if(err!=ERROR_SUCCESS&&!(val<0&&(err==ERROR_PATH_NOT_FOUND||err==ERROR_FILE_NOT_FOUND))){
                     MessageBoxW(win,L"The new scene hold could not be saved. The setting was not changed.",L"Christmas Lantern II",MB_OK|MB_ICONERROR);return true;}
+#endif
                 clock.settingSeconds=val;
             }
             cueLabel=val<0?L"Scene hold: original timing":val==0?L"Scene hold: 60-120 seconds":L"Scene hold: "+std::to_wstring(val)+L" seconds";

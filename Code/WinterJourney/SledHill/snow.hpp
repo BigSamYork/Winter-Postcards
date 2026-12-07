@@ -1,7 +1,11 @@
 #pragma once
 #include "hill.hpp"
+#ifdef WP_METAL
+#include "../../../macos/engine/MetalCommands.hpp"
+#else
 #include <d3d11.h>
 #include <wrl/client.h>
+#endif
 
 namespace winter::sled_hill {
 struct Mark {float x,z,cosYaw,sinYaw,halfLength,scale,pressure,kind;};

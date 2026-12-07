@@ -1,10 +1,14 @@
 #pragma once
 #include "skating.hpp"
 #include "face_acting.hpp"
+#ifdef WP_METAL
+#include "../../macos/engine/MetalCommands.hpp"
+#else
 #include <d3d11.h>
 #include <dxgi.h>
 #include <wincodec.h>
 #include <wrl/client.h>
+#endif
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -18,12 +22,19 @@ inline void require(HRESULT hr,const char* why){
 }
 struct Blob {
     const BYTE* data;size_t size;
+#ifdef WP_METAL
+    NSData *storage;
+    Blob(NSURL *root,int id):storage(wpmac::resourceData(root,id)){
+        data=static_cast<const BYTE*>(storage.bytes);size=storage.length;
+    }
+#else
     Blob(int id){
         auto res=FindResourceW(nullptr,MAKEINTRESOURCEW(id),RT_RCDATA);
         if(!res)throw std::runtime_error("Missing embedded rink resource.");
         data=static_cast<const BYTE*>(LockResource(LoadResource(nullptr,res)));size=SizeofResource(nullptr,res);
         if(!data||!size)throw std::runtime_error("Unreadable rink resource.");
     }
+#endif
     const BYTE* take(size_t n){if(n>size)throw std::runtime_error("Truncated rink pack.");auto p=data;data+=n;size-=n;return p;}
     unsigned u32(){unsigned n;memcpy(&n,take(4),4);return n;}
 };
@@ -32,8 +43,11 @@ struct Actor {Bind bind;std::vector<Part> parts;V eye{};unsigned skin=0,eyes=0,b
 struct Target {ComPtr<ID3D11Texture2D> tex;ComPtr<ID3D11RenderTargetView> color;ComPtr<ID3D11ShaderResourceView> srv;ComPtr<ID3D11DepthStencilView> depth;};
 struct Params {float joint[51][4];float place[4],pass[4],viewport[4],contacts[6][4],face[4],eye[4];};
 struct Renderer {
-    ComPtr<ID3D11Device> device;ComPtr<ID3D11DeviceContext> ctx;ComPtr<IWICImagingFactory> wic;
+    ComPtr<ID3D11Device> device;ComPtr<ID3D11DeviceContext> ctx;
+#ifndef WP_METAL
+    ComPtr<IWICImagingFactory> wic;
     ComPtr<IDXGISwapChain> swap;ComPtr<ID3D11RenderTargetView> windowRT;
+#endif
     ComPtr<ID3D11VertexShader> meshVS,screenVS;ComPtr<ID3D11PixelShader> meshPS,icePS,copyPS;
     ComPtr<ID3D11InputLayout> layout;ComPtr<ID3D11SamplerState> sampler;ComPtr<ID3D11RasterizerState> raster;
     ComPtr<ID3D11DepthStencilState> depthOn,depthOff;
@@ -42,7 +56,33 @@ struct Renderer {
     std::array<Actor,3> actors;int w,h,clientW=0,clientH=0;unsigned samples=1;bool garage=false;std::wstring gpu;
     std::vector<BYTE> iceFootprint;
     double actingTime=-1;uint32_t actingSeed=0;
-    explicit Renderer(HWND hwnd,int width,int height):w(width),h(height){
+#ifdef WP_METAL
+    using Host=wpmac::Host;
+    Blob asset(int id){return Blob(device->root,id);}
+#else
+    using Host=HWND;
+    Blob asset(int id){return Blob(id);}
+#endif
+    void loadVS(int id,ComPtr<ID3D11VertexShader>& shader){
+#ifdef WP_METAL
+        device->loadShader(id,true,&shader);
+#else
+        Blob b(id);require(device->CreateVertexShader(b.data,b.size,nullptr,&shader),"Vertex shader");
+#endif
+    }
+    void loadPS(int id,ComPtr<ID3D11PixelShader>& shader){
+#ifdef WP_METAL
+        device->loadShader(id,false,&shader);
+#else
+        Blob b(id);require(device->CreatePixelShader(b.data,b.size,nullptr,&shader),"Pixel shader");
+#endif
+    }
+    explicit Renderer(Host hwnd,int width,int height):w(width),h(height){
+#ifdef WP_METAL
+        device.Attach(new ID3D11Device(hwnd));
+        ctx.Attach(new ID3D11DeviceContext(device.Get()));
+        samples=[hwnd.device supportsTextureSampleCount:4]?4:1;
+#else
         D3D_FEATURE_LEVEL requested[]{D3D_FEATURE_LEVEL_11_0};D3D_FEATURE_LEVEL obtained{};
         require(D3D11CreateDevice(nullptr,D3D_DRIVER_TYPE_HARDWARE,nullptr,0,requested,1,D3D11_SDK_VERSION,&device,&obtained,&ctx),
                 "A Direct3D 11 graphics adapter is required");
@@ -59,9 +99,9 @@ struct Renderer {
         require(CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&wic)),"Windows image decoder");
         UINT quality=0;require(device->CheckMultisampleQualityLevels(DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,4,&quality),"MSAA query");
         samples=quality?4:1;
-        auto vs=[&](int id,auto& p){Blob b(id);require(device->CreateVertexShader(b.data,b.size,nullptr,&p),"Vertex shader");};
-        auto ps=[&](int id,auto& p){Blob b(id);require(device->CreatePixelShader(b.data,b.size,nullptr,&p),"Pixel shader");};
-        vs(102,meshVS);ps(103,meshPS);vs(104,screenVS);ps(105,icePS);ps(106,copyPS);
+#endif
+        loadVS(102,meshVS);loadPS(103,meshPS);loadVS(104,screenVS);loadPS(105,icePS);loadPS(106,copyPS);
+#ifndef WP_METAL
         D3D11_INPUT_ELEMENT_DESC elems[]{
             {"POSITION",0,DXGI_FORMAT_R32G32B32_FLOAT,0,0,D3D11_INPUT_PER_VERTEX_DATA,0},
             {"NORMAL",0,DXGI_FORMAT_R32G32B32_FLOAT,0,12,D3D11_INPUT_PER_VERTEX_DATA,0},
@@ -74,6 +114,7 @@ struct Renderer {
         require(device->CreateSamplerState(&sd,&sampler),"Texture sampler");
         D3D11_RASTERIZER_DESC rs{};rs.CullMode=D3D11_CULL_NONE;rs.FillMode=D3D11_FILL_SOLID;rs.DepthClipEnable=TRUE;rs.MultisampleEnable=TRUE;
         require(device->CreateRasterizerState(&rs,&raster),"Rasterizer");
+#endif
         D3D11_DEPTH_STENCIL_DESC ds{};ds.DepthEnable=TRUE;ds.DepthWriteMask=D3D11_DEPTH_WRITE_MASK_ALL;ds.DepthFunc=D3D11_COMPARISON_LESS_EQUAL;
         require(device->CreateDepthStencilState(&ds,&depthOn),"Depth state");ds.DepthEnable=FALSE;
         require(device->CreateDepthStencilState(&ds,&depthOff),"Backdrop depth state");
@@ -81,9 +122,16 @@ struct Renderer {
         cb.CPUAccessFlags=D3D11_CPU_ACCESS_WRITE;require(device->CreateBuffer(&cb,nullptr,&constants),"Pose buffer");
         scene=target(w,h,samples,true,false);reflection=target(w/2,h/2,1,true,true);
         shade=target(w/2,h/2,1,false,true);people=target(w,h,1,false,true);final=target(w,h,1,false,true);
-        pack();ctx->RSSetState(raster.Get());ctx->PSSetSamplers(0,1,sampler.GetAddressOf());
+        pack();
+#ifdef WP_METAL
+        if(samples>1)scene.tex->resolve=people.tex->tex;
+#else
+        ctx->RSSetState(raster.Get());ctx->PSSetSamplers(0,1,sampler.GetAddressOf());
+#endif
         ctx->VSSetConstantBuffers(0,1,constants.GetAddressOf());ctx->PSSetConstantBuffers(0,1,constants.GetAddressOf());
+#ifndef WP_METAL
         ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+#endif
     }
     Target target(int ww,int hh,UINT ms,bool depth,bool sample){
         Target rt;D3D11_TEXTURE2D_DESC d{};d.Width=ww;d.Height=hh;d.MipLevels=d.ArraySize=1;d.SampleDesc.Count=ms;
@@ -96,6 +144,9 @@ struct Renderer {
         return rt;
     }
     ComPtr<ID3D11ShaderResourceView> texture(const BYTE* bytes,UINT size,bool color,bool keepFootprint){
+#ifdef WP_METAL
+        UINT ww,hh;auto pixels=wpmac::decodePNG(bytes,size,ww,hh);
+#else
         ComPtr<IWICStream> stream;require(wic->CreateStream(&stream),"Image stream");
         require(stream->InitializeFromMemory(const_cast<BYTE*>(bytes),size),"Embedded image");
         ComPtr<IWICBitmapDecoder> dec;require(wic->CreateDecoderFromStream(stream.Get(),nullptr,WICDecodeMetadataCacheOnDemand,&dec),"Decode PNG");
@@ -104,6 +155,7 @@ struct Renderer {
         require(cv->Initialize(img.Get(),GUID_WICPixelFormat32bppRGBA,WICBitmapDitherTypeNone,nullptr,0,WICBitmapPaletteTypeCustom),"RGBA pixels");
         UINT ww,hh;require(cv->GetSize(&ww,&hh),"PNG size");if(!ww||!hh||ww>4096||hh>4096)throw std::runtime_error("Invalid texture dimensions");
         std::vector<BYTE> pixels(size_t(ww)*hh*4);require(cv->CopyPixels(nullptr,ww*4,UINT(pixels.size()),pixels.data()),"Read image");
+#endif
         if(keepFootprint){
             if(ww!=1280||hh!=600)throw std::runtime_error("Incorrect ice placement mask dimensions");
             iceFootprint.resize(size_t(ww)*hh);for(size_t i=0;i<iceFootprint.size();i++)iceFootprint[i]=pixels[4*i+2];
@@ -116,7 +168,7 @@ struct Renderer {
         ComPtr<ID3D11ShaderResourceView> view;require(device->CreateShaderResourceView(tx.Get(),nullptr,&view),"Texture view");ctx->GenerateMips(view.Get());return view;
     }
     void loadLibrary(int resource,bool original,std::vector<Actor>& models,std::vector<ComPtr<ID3D11ShaderResourceView>>& maps){
-        Blob b(resource);if(memcmp(b.take(8),original?"RINK2026":"WINTER01",8))throw std::runtime_error("Unexpected art pack version");
+        auto b=asset(resource);if(memcmp(b.take(8),original?"RINK2026":"WINTER01",8))throw std::runtime_error("Unexpected art pack version");
         UINT n=b.u32();if(n<(original?4u:2u)||n>512)throw std::runtime_error("Invalid material library");
         std::vector<std::pair<const BYTE*,UINT>> images;
         for(UINT i=0;i<n;i++){auto bytes=b.u32();images.emplace_back(b.take(bytes),bytes);}
@@ -209,6 +261,7 @@ struct Renderer {
         bindTarget(final,w,h);ID3D11ShaderResourceView* composite[]{textures[2].Get(),textures[3].Get(),reflection.srv.Get(),shade.srv.Get(),people.srv.Get()};
         ctx->PSSetShaderResources(0,5,composite);quad(icePS.Get());ctx->OMSetRenderTargets(0,nullptr,nullptr);
     }
+#ifndef WP_METAL
     void show(int ww,int hh){
         if(ww<=0||hh<=0)return;
         if(ww!=clientW||hh!=clientH){ctx->OMSetRenderTargets(0,nullptr,nullptr);windowRT.Reset();
@@ -236,5 +289,6 @@ struct Renderer {
             out.write(reinterpret_cast<char*>(row.data()),row.size());}
         ctx->Unmap(buffer.Get(),0);out.close();if(!out)throw std::runtime_error("Frame export failed");
     }
+#endif
 };
 }

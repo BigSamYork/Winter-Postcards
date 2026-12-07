@@ -1,6 +1,10 @@
 #pragma once
+#ifdef WP_METAL
+#include "../../../macos/engine/MetalCommands.hpp"
+#else
 #include <d3d11.h>
 #include <wrl/client.h>
+#endif
 #include "../Cast/cast.hpp"
 
 namespace winter::snow_tracks {

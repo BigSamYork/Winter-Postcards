@@ -9,23 +9,54 @@ concurrency:
   group: macos-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  platform:
-    name: Native scene clock (${{ matrix.runner }})
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-15, macos-15-intel]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 12
+  build:
+    name: Build universal bundles and run on Intel
+    runs-on: macos-15-intel
+    timeout-minutes: 55
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - name: Check host and both CPU targets
+      - name: Install build-only shader tools
         run: |
           xcodebuild -version
           xcrun --show-sdk-version
-          xcrun clang++ -std=c++17 -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 macos/tests/clock.cpp -o "$RUNNER_TEMP/clock"
-          lipo "$RUNNER_TEMP/clock" -verify_arch x86_64 arm64
-          "$RUNNER_TEMP/clock"
-          swift -e 'import Metal; print("Visible Metal devices:", MTLCopyAllDevices().map { $0.name })'
+          brew install glslang spirv-cross
+          xcrun -sdk macosx -f metal
+      - name: Restore approved artwork and cross-compile
+        run: |
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/WinterPostcards.exe" \
+            https://github.com/BigSamYork/Winter-Postcards/releases/download/v1.4.3/WinterPostcards.exe
+          python3 macos/build.py "$RUNNER_TEMP/WinterPostcards.exe"
+      - name: Verify the archived player and screensaver on Intel
+        run: bash macos/verify.sh macos/build
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: macos-universal
+          path: |
+            macos/build/*.zip
+            macos/build/SHA256SUMS
+            macos/build/WPVerify
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+  apple-silicon:
+    name: Run the identical archives on Apple silicon
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: macos-universal
+          path: macos/build
+      - name: Verify the archived player and screensaver on ARM64
+        run: |
+          test "$(uname -m)" = arm64
+          bash macos/verify.sh macos/build

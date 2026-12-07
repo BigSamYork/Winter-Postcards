@@ -29,6 +29,7 @@ struct Glacier : Renderer{
         ctx->PSSetShaderResources(0,5,layers);quad(icePS.Get());ctx->OMSetRenderTargets(0,nullptr,nullptr);
     }
 };
+#ifndef WP_METAL
 inline void inspect(const std::filesystem::path& dir){
     std::filesystem::create_directories(dir);std::ofstream log(dir/L"study.txt");
     if(!log)throw std::runtime_error("Cannot write the workshop study log");
@@ -93,4 +94,5 @@ inline void inspect(const std::filesystem::path& dir){
     // Seek back through the same inputs after a completed show.
     engine.frame(visitStart(4)+4.22f,1);engine.bmp(dir/L"seek.bmp");
 }
+#endif
 }
