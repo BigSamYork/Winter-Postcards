@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from ctypes import wintypes
 
-EXE_SHA256 = "80809a507ca26ccb02e7af87c9310cc2c9d4056ed437c52c9e935f7019983c8b"
+EXE_SHA256 = "ba470379208e9e1e9e38e82da4f91a13e8150c7ed779ae114abc05ff7dad80d3"
 ROOT = Path(__file__).resolve().parents[1] / "Code"
 ASSETS = {
     101: ("RibbonRink", "Build", "rink-festive.pak"),
@@ -21,6 +21,7 @@ ASSETS = {
     150: ("WinterJourney", "Build", "hearth.png"),
     152: ("WinterJourney", "Build", "town-sign.png"),
     153: ("WinterJourney", "River", "river_field.png"),
+    154: ("WinterJourney", "Street", "street-depth.png"),
 }
 
 
@@ -30,7 +31,7 @@ def restore(exe):
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     if digest.hexdigest() != EXE_SHA256:
-        raise ValueError("Not the official 1.4.0 Windows executable (SHA-256 mismatch).")
+        raise ValueError("Not the official 1.4.1 Windows executable (SHA-256 mismatch).")
     dll = ctypes.WinDLL("kernel32", use_last_error=True)
     handle, pointer, size = wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD
 

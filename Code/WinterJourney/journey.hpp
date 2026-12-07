@@ -37,7 +37,7 @@ struct Journey:workshop::Glacier{
     ComPtr<ID3D11BlendState> alphaBlend;ComPtr<ID3D11DepthStencilState> depthRead;
     Library photoTreeLibrary;std::vector<PhotoTree> forest;bool drawTrees=true,backgroundLife=true;
     snow_tracks::Maps snow; snow_tracks::YetiBuffer yetiSnow;
-    ComPtr<ID3D11ShaderResourceView> sweater,hearth,townSign,riverField;
+    ComPtr<ID3D11ShaderResourceView> sweater,hearth,townSign,riverField,streetDepth;
     ComPtr<ID3D11PixelShader> workshopDay;
     std::vector<const Draw*> translucent;
     Target atmospheric,outgoing;JourneyClock clock{0};double previous=-1;bool initialized=false;
@@ -54,6 +54,7 @@ struct Journey:workshop::Glacier{
         Blob pit(150);hearth=texture(pit.data,UINT(pit.size),true,false);
         Blob lettering(152);townSign=texture(lettering.data,UINT(lettering.size),true,false);
         Blob river(153);riverField=texture(river.data,UINT(river.size),false,false);
+        Blob street(154);streetDepth=texture(street.data,UINT(street.size),false,false);
         ps(151,workshopDay);
         Blob snowData(147);snow.load(device.Get(),snowData.data,snowData.size);yetiSnow.create(device.Get());
         Blob knit(148);sweater=texture(knit.data,UINT(knit.size),true,false);
@@ -90,7 +91,7 @@ struct Journey:workshop::Glacier{
             auto& p=clock.now;
             Scene s{p.card.story,p.card.plate,p.clock,p.card.seed,lensFor(p.card.plate)};
             auto scheduled=visits(s).cast;float elapsed=arrivalClock(s);
-            if(!clock.fading&&p.bearStart<0&&p.yetiStart<0&&elapsed>=0&&elapsed<29&&
+            if(!clock.fading&&(key=='B'?p.bearStart:p.yetiStart)<0&&elapsed>=0&&elapsed<trailSeconds&&
                scheduled==(key=='B'?Guest::Bears:Guest::Yeti)){
                 cueLabel=key=='B'?L"Polar bears on the trail":L"Yeti on the trail";
                 labelUntil=clock.weather+3;return true;
@@ -160,16 +161,15 @@ struct Journey:workshop::Glacier{
         if(s.story==Story::Pond)town::pond(s,actorsHere);
         if(s.story==Story::Village)village31::perform(s,actorsHere);
     }
-    void extras(const Scene& s,Visits v,const Playing& playing){
-        Scene g=s;float t=arrivalClock(s);size_t first=actorsHere.size();
-        if(v.owl&&t>=0&&t<12.4f){
-            g.story=Story::Owl;g.time=t;wildlife(g,actorsHere);
-            for(size_t k=first;k<actorsHere.size();k++)actorsHere[k].opacity*=ease(t/.9f)*(1-ease((t-11.f)/1.4f));
+    void extras(const Scene& s,Visits v){
+        Scene g=s;float t=arrivalClock(s);
+        float skyTime=s.plate==21?float(s.time):t;
+        if(v.owl&&skyTime>=0&&skyTime<(s.plate==21?fauna::townFlightSeconds:16.f)){
+            g.story=Story::Owl;g.time=skyTime;g.crossing=true;wildlife(g,actorsHere);g.crossing=false;
         }
-        first=actorsHere.size();
+        size_t first=actorsHere.size();
         if(isAnimal(v.cast))return; // uses the same local clock and footprint path as keyboard calls
         if(v.cast==Guest::Sled||v.cast==Guest::Cutter){
-            if(playing.bearStart>=0||playing.yetiStart>=0)return;
             g.story=v.cast==Guest::Sled?Story::Sled:Story::Cutter;g.time=t;backgroundTransport(g,actorsHere);return;
         }
         if(v.cast!=Guest::Elves&&v.cast!=Guest::Nativity)return;
@@ -217,42 +217,39 @@ struct Journey:workshop::Glacier{
         auto& plate=plates.at(c.plate);if(!plate.color)throw std::runtime_error("Missing photographic setting "+std::to_string(c.plate));
         sceneLighting(s,evening);
         snow.bind(ctx.Get());forest.clear();
-        auto v=backgroundLife?visits(s):Visits{};double start=s.time-arrivalClock(s);
+        auto v=backgroundLife?visits(s):Visits{};double start=arrivalStart(s.seed);
         double bear=playing.bearStart,yeti=playing.yetiStart;
-        bool automatic=isAnimal(v.cast)&&bear<0&&yeti<0;
-        V shift{};float guestScale=1;
-        if(automatic){
-            auto l=fauna::groundLane(s.plate);auto mark=trailMark(s.plate);guestScale=mark.z;
-            shift=s.cam.ground(mark.x,mark.y)-s.cam.ground(.5f*(l.left+l.right),l.y)*guestScale;
-        }
-        if(automatic&&v.cast==Guest::Yeti)yeti=start;
-        if(automatic&&v.cast==Guest::Bears)bear=start;
+        if(yeti<0&&v.cast==Guest::Yeti)yeti=start;
+        if(bear<0&&v.cast==Guest::Bears)bear=start;
+        if(s.story==Story::Nativity||v.cast==Guest::Nativity)bear=-1;
         Scene footprint=s;
-        if(yeti>=0&&s.story!=Story::Yeti){footprint.story=Story::Yeti;footprint.time=std::max(0.,s.time-yeti);}
-        bool autoPrint=automatic&&v.cast==Guest::Yeti;
-        yetiSnow.bind(ctx.Get(),footprint,s.story==Story::Elves,yeti>=0&&s.story!=Story::Yeti?29.:1e10,
-                      autoPrint?shift:V{},autoPrint?guestScale:1.f);
+        if(yeti>=0&&s.story!=Story::Yeti){footprint.story=Story::Yeti;footprint.time=std::max(0.,s.time-yeti);footprint.crossing=true;}
+        yetiSnow.bind(ctx.Get(),footprint,s.story==Story::Elves,footprint.crossing?trailSeconds:1e10);
         if(c.story==Story::Rink){choose(0);ctx->PSSetShaderResources(9,1,sweater.GetAddressOf());Renderer::frame(s.time,s.seed);}
         else if(c.story==Story::Elves){
             choose(1);actorsHere.clear();yetiTopper(s,actorsHere);
+            // Sometimes a single owl crosses the open sky during the light show.
+            double owlTime=s.time-(187.+shuffleKey(c.seed^771u)%4);
+            if(backgroundLife&&shuffleKey(c.seed^311u)%3==0&&owlTime>=0&&owlTime<16){
+                Scene owl{Story::Owl,22,owlTime,s.seed,s.cam,true};fauna::bird(owl,actorsHere);
+                ctx->PSSetShaderResources(11,1,plate.mask.GetAddressOf());
+                if(s.plate==11||s.plate==25)ctx->PSSetShaderResources(14,1,streetDepth.GetAddressOf());
+            }
             Glacier::frameWithGuests(std::min(185.97,s.time),c.seed,14,[&](int mode){
                 if(actorsHere.empty())return;
                 choose(2);drawList(mode);choose(1);
-            },plate.color.Get());
+            },plate.color.Get(),s.time);
         }
         else{
-            choose(2);collection(s);extras(s,v,playing);
+            choose(2);collection(s);extras(s,v);
             ctx->PSSetShaderResources(11,1,plate.mask.GetAddressOf());
-            auto localCall=[&](Story type,double start){
-                if(start<0||s.time-start>=29||s.time<start||s.story==type)return;
-                Scene guest=s;guest.story=type;guest.time=s.time-start;
-                size_t first=actorsHere.size();wildlife(guest,actorsHere);
-                if(automatic)moveStage(actorsHere,first,{},shift,guestScale);
-                float alpha=ease(float(guest.time)/.9f)*(1-ease(float(guest.time-27.)/2));
-                for(size_t i=first;i<actorsHere.size();i++)actorsHere[i].opacity*=alpha;
+            auto localCall=[&](Story type,double from){
+                if(from<0||s.time-from>=trailSeconds||s.time<from||s.story==type)return;
+                Scene guest=s;guest.story=type;guest.time=s.time-from;guest.crossing=true;
+                wildlife(guest,actorsHere);
             };
             localCall(Story::Bears,bear);localCall(Story::Yeti,yeti);
-            if(automatic&&v.cast==Guest::Deer)localCall(Story::Deer,start);
+            if(v.cast==Guest::Deer)localCall(Story::Deer,start);
             // Dress the set on entry, including manually callable woods: summoning a bear must not summon a tree.
             photoTrees(s,s.plate==2||s.plate==4||s.plate==29,false,forest);
             bool reflective=c.story==Story::Bears||c.story==Story::Deer||c.story==Story::Pond;
@@ -265,7 +262,7 @@ struct Journey:workshop::Glacier{
             bindTarget(final,w,h);ID3D11ShaderResourceView* layers[]={plate.color.Get(),plate.mask.Get(),reflection.srv.Get(),shade.srv.Get(),people.srv.Get()};
             ctx->PSSetShaderResources(10,1,hearth.GetAddressOf());
             if(s.plate==21)ctx->PSSetShaderResources(13,1,townSign.GetAddressOf());
-            if((s.plate>=6&&s.plate<=9)||s.plate==15)ctx->PSSetShaderResources(12,1,riverField.GetAddressOf());
+            if((s.plate>=6&&s.plate<=9)||s.plate==15||s.plate==20)ctx->PSSetShaderResources(12,1,riverField.GetAddressOf());
             ctx->PSSetShaderResources(0,5,layers);quad(icePS.Get());ctx->OMSetRenderTargets(0,nullptr,nullptr);
         }
         bindTarget(atmospheric,w,h);ID3D11ShaderResourceView* layers[]={final.srv.Get(),plate.mask.Get(),plate.emit.Get(),plate.color.Get(),people.srv.Get()};

@@ -3,6 +3,7 @@
 #include <set>
 
 namespace winter {
+#include "trail_study.hpp"
 inline void checkShow(const std::filesystem::path& dir){
     namespace fs=std::filesystem;fs::create_directories(dir);std::ofstream log(dir/L"validation.txt");
     if(!log)throw std::runtime_error("Cannot open validation log");
@@ -15,6 +16,7 @@ inline void checkShow(const std::filesystem::path& dir){
     }
     check(seeds.size()>115&&kinds.size()==22&&sets.size()==30,"Unbalanced four-hour route");
     log<<"Four-hour accelerated route: "<<seeds.size()<<" unique chapter seeds, "<<kinds.size()<<" activity classes, "<<sets.size()<<" plates.\n";
+    checkVisitors(log);
     JourneyClock c(524);c.settingSeconds=10;c.tick(9.99);check(!c.fading,"Hold shortened");c.tick(.02);check(c.fading,"Missed automatic fade");
     auto next=c.incoming.card.seed;c.tick(1.3);double at=c.phase;c.settingSeconds=90;check(c.phase==at,"Retiming interrupted transition");
     c.cue();check(next==c.incoming.card.seed,"Repeated cue restarted fade");c.cut();check(c.now.card.seed==next&&!c.fading,"Failed cut");
@@ -25,7 +27,12 @@ inline void checkShow(const std::filesystem::path& dir){
     check(!c.yetiPending&&c.now.yetiStart==0,"Deferred trail visitor never arrived");
     JourneyClock book(17);auto first=book.play({Story::Elves,22,45});book.now=first;book.now.clock=77.8;book.cut();
     auto resumed=book.play({Story::Elves,22,399});check(resumed.card.seed==first.card.seed&&resumed.clock==77.8,"Orchard plot/ornaments did not resume");
-    book.now=resumed;book.now.clock=187.;book.cut();auto fresh=book.play({Story::Elves,22,933});check(fresh.card.seed!=first.card.seed&&fresh.clock==0,"Finished orchard did not renew");
+    for(int hold:{-1,0,10,90}){
+        JourneyClock finale(7);finale.settingSeconds=hold;finale.now=finale.play({Story::Elves,22,19});
+        finale.tick(206.60);check(!finale.fading,"Left Glacier before thirty seconds of finished lights");
+        finale.tick(.10);check(finale.fading&&std::abs(finale.phase-.05)<.00001,"Missed Glacier farewell");
+    }
+    book.now=resumed;book.now.clock=207.;book.cut();auto fresh=book.play({Story::Elves,22,933});check(fresh.card.seed!=first.card.seed&&fresh.clock==0,"Finished orchard did not renew");
     Journey game(nullptr,1280,600);game.init(2033);game.backgroundLife=false;
     log<<"GPU: "<<fs::path(game.gpu).u8string()<<", "<<game.samples<<"x geometry MSAA\n"<<std::flush;
     for(int i:sets)check(bool(game.plates.at(i).color),"Automatic route references a missing photo");
@@ -49,7 +56,7 @@ inline void checkShow(const std::filesystem::path& dir){
     struct Demo{Story story;int photo;double t;};std::vector<Demo> demos{
         {Story::Bears,23,19.09},{Story::Deer,4,13},{Story::Snowballs,29,2.71},{Story::Yeti,29,12},
         {Story::Santa,11,25.4},{Story::Sleigh,5,23.1},{Story::Express,24,1.7},{Story::Market,25,12.46},
-        {Story::Wreath,28,4.6},{Story::Cutter,26,.48},{Story::Sled,26,12},{Story::Nativity,4,6},
+        {Story::Wreath,28,8.96},{Story::Cutter,26,.48},{Story::Sled,26,12},{Story::Nativity,4,6},
         {Story::Snowman,4,4.3},{Story::Owl,14,12},{Story::Lantern,11,13},{Story::Peek,21,4.7},
         {Story::Gifts,11,7.8},{Story::Rink,13,15},{Story::Elves,22,128.2},{Story::Quiet,19,15},{Story::Pond,30,8.3},{Story::Village,31,12.85}}; 
     for(auto s:demos){
@@ -149,6 +156,24 @@ inline void checkShow(const std::filesystem::path& dir){
     // Show the same live transition as the player, without a camera move,
     // black frame or artificial slowdown inside the performance.
     auto capture=[&](const Playing& p,const std::string& tag){game.postcard(p,128);game.ctx->CopyResource(game.final.tex.Get(),game.atmospheric.tex.Get());game.bmp(dir/(tag+".bmp"));};
+    for(int moment:{0,7,14}){
+        Playing p{{Story::Snowman,4,4},double(moment),0};capture(p,"smile-"+std::to_string(moment));
+        auto it=std::find_if(game.actorsHere.begin(),game.actorsHere.end(),[](auto& d){return d.group==Group::Cast&&d.model==14;});
+        check(it!=game.actorsHere.end(),"No snowman");auto model=*it;game.actorsHere={model};
+        for(int on:{1,0}){
+            if(!on)for(int j=4;j<=10;j++)game.actorsHere[0].pose.bones[j].offset.y-=30;
+            game.bindTarget(game.scene,game.w,game.h);game.ctx->PSSetShaderResources(2,1,game.plates[4].color.GetAddressOf());game.drawList(0);
+            game.ctx->OMSetRenderTargets(0,nullptr,nullptr);
+            if(game.samples>1)game.ctx->ResolveSubresource(game.final.tex.Get(),0,game.scene.tex.Get(),0,DXGI_FORMAT_R8G8B8A8_UNORM_SRGB);
+            else game.ctx->CopyResource(game.final.tex.Get(),game.scene.tex.Get());
+            game.bmp(dir/("mouth-"+std::to_string(moment)+"-"+std::to_string(on)+".bmp"));
+        }
+    }
+    for(unsigned seed:{0u,2u}){
+        for(double t:{0.,6.,13.4,18.,24.,32.,41.,51.})
+            capture({{Story::Market,25,seed},t,0},"buyers-"+std::to_string(seed)+"-"+std::to_string(int(t*10)));
+    }
+    for(int k=0;k<8;k++)capture({{Story::Elves,22,43},191.+k*.33,0},"festival-"+std::to_string(k));
     std::set<int> signs;
     for(unsigned seed=0;seed<4096&&signs.size()<12;seed++){
         int index=int(shuffleKey(seed^0xc39d5a17u)%12);
@@ -158,7 +183,7 @@ inline void checkShow(const std::filesystem::path& dir){
         p.clock=31.;game.postcard(p,218);check(int(game.studio.print[0])==index,"Town name changed mid-visit");
     }
     check(signs.size()==12,"Missing Driftless town sign");
-    for(int plate:{5,6,7,8,9,15})for(int k:{0,1})
+    for(int plate:{5,6,7,8,9,15,20})for(int k:{0,1})
         capture({{Story::Quiet,plate,43},2.+k/3.,0},"current-"+std::to_string(plate)+"-"+std::to_string(k));
     for(int shot:{0,1,2}){
         Scene s{Story::Express,24,.41+1.39*shot,43,lensFor(24)};
@@ -191,9 +216,20 @@ inline void checkShow(const std::filesystem::path& dir){
     const auto tow=example(Story::Snowballs,29,Guest::Sled,false,false);
     const auto coach=example(Story::Express,24,Guest::Cutter,false,false);
     const auto sky=example(Story::Quiet,12,Guest::None,true,false);
+    unsigned roofSeed=0;while(!visits({Story::Quiet,21,0,roofSeed,lensFor(21)}).owl)++roofSeed;
+    for(int k=0;k<=60;k++){
+        Playing p{{Story::Quiet,21,roofSeed},k/6.,0};
+        game.backgroundLife=false;capture(p,"roof-clear-"+std::to_string(k));
+        game.backgroundLife=true;capture(p,"roof-owl-"+std::to_string(k));
+    }
+    for(auto g:{Guest::Deer,Guest::Bears})for(int plate:{2,4,29}){
+        Story host=plate==4?Story::Snowman:plate==29?Story::Snowballs:Story::Quiet;
+        auto seed=example(host,plate,g,false,false);
+        Playing p{{host,plate,seed},arrivalStart(seed)+15.,0};capture(p,"trail-"+std::to_string(plate)+"-"+std::to_string(int(g)));
+    }
     for(auto p:std::array<Playing,10>{{{{Story::Yeti,29,pit},13},{{Story::Yeti,29,pit},13.47},
         {{Story::Snowman,4,elves},12},{{Story::Quiet,26,crib},9},{{Story::Snowballs,29,tow},24},
-        {{Story::Express,24,coach},21},{{Story::Quiet,12,sky},11},
+        {{Story::Express,24,coach},21},{{Story::Quiet,12,sky},arrivalStart(sky)+8.+((sky&1)?2.7:-2.7)},
         {{Story::Snowman,4,example(Story::Snowman,4,Guest::Yeti,false,false)},14},
         {{Story::Snowballs,29,example(Story::Snowballs,29,Guest::Bears,false,false)},16},
         {{Story::Cutter,26,example(Story::Cutter,26,Guest::Deer,false,false)},18}}}){
@@ -221,18 +257,38 @@ inline void checkShow(const std::filesystem::path& dir){
         p.card.story=Story::Quiet;capture(p,"mountain-"+tag);
     }
     for(int moment:{1,6,8,10,14,16,22,43})capture({{Story::Gifts,11,43},double(moment),0},"parcel-"+std::to_string(moment));
-    capture({{Story::Wreath,28,43},3.80,0},"wreath-hat");
+    auto streetLayers=[&](const std::string& tag){
+        for(bool mask:{false,true}){
+            ID3D11ShaderResourceView* depth=mask?game.streetDepth.Get():nullptr;
+            game.ctx->PSSetShaderResources(14,1,&depth);game.bindTarget(game.scene,game.w,game.h);
+            game.ctx->PSSetShaderResources(2,1,game.plates[11].color.GetAddressOf());game.drawList(0);
+            game.ctx->OMSetRenderTargets(0,nullptr,nullptr);
+            if(game.samples>1)game.ctx->ResolveSubresource(game.final.tex.Get(),0,game.scene.tex.Get(),0,DXGI_FORMAT_R8G8B8A8_UNORM_SRGB);
+            else game.ctx->CopyResource(game.final.tex.Get(),game.scene.tex.Get());
+            game.bmp(dir/((mask?std::string("street-depth-"):std::string("street-plain-"))+tag+".bmp"));
+        }
+    };
+    for(int k=0;k<=60;k++){
+        game.postcard({{Story::Gifts,11,43},double(k),0},128);streetLayers(std::to_string(k));
+    }
+    for(int fixture:{0,1})for(int nearSide:{0,1}){
+        float x=fixture?273.f:129.f,y=(fixture?511.f:528.f)+(nearSide?20.f:-18.f);
+        auto passer=town::walker(6,lensFor(11),0,x,y,0,0,1.f,.08f,0);
+        game.actorsHere.clear();passer.emit(game.actorsHere);streetLayers(std::to_string(fixture)+"-control-"+std::to_string(nearSide));
+    }
+    capture({{Story::Wreath,28,43},8.62,0},"wreath-hat");
     capture({{Story::Village,31,31},12.85,0},"claudia-lantern");
     for(int centis:{214,590,876})capture({{Story::Nativity,4,43},centis/100.,0},"lamb-"+std::to_string(centis));
     game.backgroundLife=true;
     const std::array<Demo,13> cuts{{
-        {Story::Quiet,2,12.},{Story::Pond,30,8.3},{Story::Snowballs,29,2.42},{Story::Snowballs,29,38.15},
-        {Story::Nativity,4,2.21},{Story::Nativity,4,5.82},{Story::Village,31,12.85},{Story::Wreath,28,3.80},
-        {Story::Express,24,2.02},{Story::Quiet,21,5.1},{Story::Quiet,6,7.7},{Story::Rink,13,25.65},
+        {Story::Quiet,2,19.},{Story::Pond,30,8.3},{Story::Snowballs,29,21.},{Story::Snowman,4,20.},
+        {Story::Gifts,11,14.},{Story::Market,25,12.},{Story::Elves,22,191.},{Story::Wreath,28,9.},
+        {Story::Express,24,2.02},{Story::Quiet,21,5.1},{Story::Quiet,20,7.7},{Story::Rink,13,4.3},
         {Story::Rink,13,15.46}}};
     for(int n=0;n<36*int(cuts.size());n++){
         int k=n/36;int j=n%36;auto shot=cuts[k];
-        auto shotSeed=[](Demo d){return d.story==Story::Rink?0u:d.story==Story::Village?31u:43u;};
+        auto shotSeed=[&](Demo d){return d.story==Story::Rink?0u:d.photo==2?example(Story::Quiet,2,Guest::Bears,false,false):
+            d.photo==29?example(Story::Snowballs,29,Guest::Deer,false,false):d.photo==4?example(Story::Snowman,4,Guest::Bears,false,false):d.photo==21?roofSeed:43u;};
         game.clock.now={{shot.story,shot.photo,shotSeed(shot)},shot.t-1.1+j/12.,0};
         game.clock.fading=j>=29&&k+1<int(cuts.size());
         if(game.clock.fading){

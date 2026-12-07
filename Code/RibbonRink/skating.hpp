@@ -76,55 +76,45 @@ inline Rot twistAbout(V axis,float angle){
     auto turn=[&](V v){return v*c+cross(axis,v)*s+axis*(dot(axis,v)*(1-c));};
     return {turn({1,0,0}),turn({0,1,0}),turn({0,0,1})};
 }
-struct ClothSample {V pos;float yaw;};
+struct ClothSample {float yaw,air,spinU;};
 template<class Sample>
-inline void drapeScarf(const Bind& j,Pose& p,int who,double time,V air,Sample sample){
-    // Finite, causal history. A seek, skipped frame, reflection or paused
-    // repaint starts with exactly the same velocity and landing impulse.
+inline void drapeScarf(const Bind& j,Pose& p,int who,double time,Sample sample){
+    // Translation and ordinary curved skating do not lift this tucked scarf.
+    // Read only rotation during a trick and retain a short settling history.
     constexpr float dt=.08f;
-    std::array<V,10> velocity{};std::array<float,10> angular{};
-    auto now=sample(time);Rot local=ry(-now.yaw);
-    for(int i=0;i<10;i++){
+    std::array<float,9> angular{},jump{};
+    auto now=sample(time);
+    for(int i=0;i<9;i++){
         auto past=sample(time-(i+1)*double(dt));float d=now.yaw-past.yaw;
-        velocity[i]=local((now.pos-past.pos)*(1/dt));
-        angular[i]=std::atan2(std::sin(d),std::cos(d))/dt;
+        if((now.spinU>0&&now.spinU<1)||(past.spinU>0&&past.spinU<1)||now.air>0||past.air>0){
+            angular[i]=std::atan2(std::sin(d),std::cos(d))/dt;
+            jump[i]=sat(std::max(now.air,past.air)/.18f);
+        }
         now=past;
     }
-    air=local(air);
     float sign=who==0?-1.f:1.f;
     V upper=j[16]-j[15];
     // End of the knitted spine in make_festive.py (not its projecting fringe).
     float scale=-upper.y/(.18f*.48f+.112f*.48f*.48f);
     V lower=V{sign*.116f,-.292f,-(.48f+.025f*who)}*scale-upper;
     for(int k=0;k<2;k++){
-        V force{};float omega=0,load=0,total=0,weight=1;
+        float side=0,orbit=0,lift=0,total=0,weight=1;
         for(int i=0;i<9;i++){
             float w=angular[i],radius=k?.29f:.14f;
-            V relative=air-velocity[i],accel=(velocity[i]-velocity[i+1])*(1/dt);
-            // Air drag on the moving hem, centripetal reaction away from
-            // the turning path and outward extension around a pivoting body.
-            V drag=relative*(len(relative)*(k?6.8f:5.1f));
-            float orbit=std::min(28.f,radius*w*w);
-            V f={drag.x-2.6f*accel.x+std::copysign(.67f*orbit,w),
-                 -9.81f+drag.y-.85f*accel.y,
-                 drag.z-accel.z-.70f*orbit};
-            f.y=std::clamp(f.y,-30.f,2.f);
-            force=force+f*weight;omega+=weight*w;
-            load+=weight*sat((len(relative)*len(relative)+orbit)*.55f);
-            total+=weight;weight*=k?.76f:.43f;
+            float outward=std::min(25.f,radius*w*w);
+            side+=weight*std::copysign(outward,w);orbit+=weight*outward;
+            lift+=weight*jump[i];total+=weight;weight*=k?.77f:.60f;
         }
-        force=force*(1/total);omega/=total;load/=total;
+        orbit/=total;side/=total;lift/=total;
         V rest=k?lower:upper,from=p.bones[k?15:1](j[k+15]);
         // Backstops measured on the existing knit/denim, not a cone behind
         // the head. The shoulder follows the chest; the belt follows the hips.
-        constexpr float back[2][3]={{-.116f,-.166f,-.152f},{-.157f,-.176f,-.155f}};
+        constexpr float back[2][3]={{-.104f,-.154f,-.140f},{-.143f,-.162f,-.141f}};
         float distance=len(upper)+(k?len(lower):0);
         auto guide=p.bones[k?0:1]({j[15].x,j[15].y-distance*.91f,back[k][who]});
-        V dir=unit(force);float z=std::clamp((guide.z-from.z)/len(rest),-.86f,0.f);
-        if(dir.z>z){
-            V xy=unit({dir.x,std::min(-.01f,dir.y),0});
-            dir=xy*std::sqrt(1-z*z)+V{0,0,z};
-        }
+        float z=std::clamp((guide.z-from.z)/len(rest),-.86f,.23f);
+        V resting=unit({(guide.x-from.x)/len(rest),-std::sqrt(1-z*z),z});
+        V dir=unit(resting*9.81f+V{.51f*side,2.4f*lift,-.72f*orbit-5.f*lift});
         // Register the broad knitted face to the back at low load. Aligning
         // only the two spine vectors leaves the authored ~90° hem twist intact.
         float u=k?1.f:.39f;
@@ -134,19 +124,15 @@ inline void drapeScarf(const Bind& j,Pose& p,int who,double time,V air,Sample sa
         Rot bend=aim(rest,dir);
         V old=bend(width);old=unit(old-dir*dot(old,dir));
         V level=p.bones[1].r.x;level=unit(level-dir*dot(level,dir));
-        double phase=time*4.1+who*1.9-k*1.20;
         float roll=std::atan2(dot(dir,cross(old,level)),dot(old,level))
-                  +sign*.075f+load*((k?.25f:.09f)*float(std::sin(phase)))+.36f*std::tanh(omega*.20f);
+                  +sign*.048f+.23f*std::tanh(side*.1f);
         p.bones[15+k]=attach(j[15+k],from,twistAbout(dir,roll)*bend);
     }
 }
 inline void festiveScarf(const Bind& j,Pose& p,int who,double time,uint32_t seed){
-    double t=time+1.81*who+(seed%653)*.031;
-    V breeze={.055f+.055f*float(std::sin(.91*t)),0,.035f*float(std::sin(.68*t+.4))};
-    drapeScarf(j,p,who,time,breeze,[&](double at){
+    drapeScarf(j,p,who,time,[&](double at){
         auto m=skateTrack(who,at,seed);
-        // The hips also crouch before takeoff and on contact.
-        return ClothSample{m.world+V{0,-.10f*m.compress*(j[2].y-j[17].y)/1.54f,0},m.yaw};
+        return ClothSample{m.yaw,m.air,m.spinU};
     });
 }
 #endif

@@ -34,7 +34,8 @@ inline Rig walk(unsigned id,float t,float size,float period,Route route,float no
     Rig r(id,p.p,p.yaw,size);
     V l=r.local(town::step(route,t,0,period,.091f*size)),rr=r.local(town::step(route,t,1,period,.091f*size));
     r.begin(l,rr,.037f,.03f+.047f*speed,.065f*arm,look-.05f*arm,nod,.67f*arm);
-    r.palm(0,r.rest(0,.165f*arm));r.palm(1,r.rest(1,-.165f*arm));
+    float beat=town::walkBeat(t,period,speed);
+    r.palm(0,r.walkHand(0,beat));r.palm(1,r.walkHand(1,beat));
     return r;
 }
 inline Rig resident(const Scene& s,int who,float t){
@@ -47,8 +48,7 @@ inline Rig resident(const Scene& s,int who,float t){
     bool carrying=((int(std::floor(t/26))+(beat>=12.85f))&1)==who;
     // Both inside hands approach the same world-space bail from opposite sides.
     // Smooth reach/release envelopes hide the ownership switch during the hold.
-    float sway=std::sin(t*(2*pi/(who?1.12f:1.04f)));
-    V carry=r.rest(hand,.10f+.048f*sway);carry.x+=(hand?-.042f:.042f);carry.y+=.048f;
+    V carry=r.local(r.tip[hand])+r.pose.bones[1].r({hand?-.047f:.047f,.045f,.055f});
     V empty=r.local(r.tip[hand]);
     V bail=meeting(s.cam)+V{0,1.10f,.16f};
     r.palm(hand,mix(carrying?carry:empty,r.local(bail),reach));

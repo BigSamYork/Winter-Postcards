@@ -8,11 +8,11 @@ struct Glacier : Renderer{
     void frame(double elapsed,uint32_t seed,int omit=-1){
         frameWithGuests(elapsed,seed,omit,[](int){});
     }
-    template<class GuestPass> void frameWithGuests(double elapsed,uint32_t seed,int omit,GuestPass guestPass,ID3D11ShaderResourceView* backdrop=nullptr){
+    template<class GuestPass> void frameWithGuests(double elapsed,uint32_t seed,int omit,GuestPass guestPass,ID3D11ShaderResourceView* backdrop=nullptr,double lampClock=-1){
         float t=float(std::fmod(elapsed,cycle));
         std::array<Elf,2> crew;auto p=poses({actors[0].bind,actors[1].bind},t,crew);
         if(omit>=0)p[2].bones[2+omit].offset.y=-30;
-        params.viewport[0]=t;params.viewport[1]=float((seed+uint32_t(elapsed/cycle))%4);
+        params.viewport[0]=lampClock<0?t:float(lampClock);params.viewport[1]=float((seed+uint32_t(elapsed/cycle))%4);
         auto l=ladder(t);
         for(int i=0;i<6;i++){
             V point=tree+(i<4?crew[i/2].feet[i%2]:l.at(0,(i==4?.15f:-.15f)));

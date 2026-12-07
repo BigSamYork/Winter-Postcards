@@ -5,7 +5,7 @@ struct ParcelVisit {
     Path route(int who,float t)const{
         V mark=meeting+(who?V{-.39f,0,.12f}:V{.38f,0,-.12f});
         V start=s.cam.ground(who?474.f:811.f,who?494.f:528.f);
-        V finish=mark+V{who?12.f:-12.f,0,who?1.18f:-1.18f};
+        V finish=mark+V{who?12.f:-12.f,0,who?-.69f:-1.18f};
         float in=curve(t,0,who?6.60f:6.40f),leave=t-(who?18.70f:18.05f);
         float dist=rampIntegral(leave,.88f)*(who?.81f:.74f);
         V dir=unit(finish-mark),pos=mix(start,mark,in)+dir*dist;
@@ -67,8 +67,9 @@ struct ParcelVisit {
         float hold=who?0.f:1-curve(t,6.74f,7.23f);
         hold+=curve(t,8.20f,10.05f)*(who?1-curve(t,14.50f,15.30f):1);
         bool take=who||t>=8.f;
+        float beat=walkBeat(t,.94f,sat(len(route(who,t+.05f).p-route(who,t-.05f).p)*11.f));
         for(int k=0;k<2;k++){
-            V rest=r.rest(k,std::sin(t*2*pi/.94f+who)*(k?-.11f:.11f));
+            V rest=r.walkHand(k,beat);
             V center=who?boxes[1]:boxes[0];
             if(!who&&t>=6.74f&&t<7.24f)center=basket(r);
             if(take&&t<10.28f)center=groundBox(who);

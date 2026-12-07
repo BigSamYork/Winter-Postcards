@@ -74,4 +74,23 @@ float3 canyonRiverPhoto(float3 base, float2 uv, float plate, float t) {
     }
     return result;
 }
+float3 superiorLake(float3 base,float2 uv,float room,float t){
+    float2 dx=ddx(uv),dy=ddy(uv);
+    float3 result=base;
+    [branch]if(room>.02){
+        float2 p=uv*float2(1280.,600.);
+        float depth=max(0.,p.y-359.),perspective=smoothstep(1.,214.,depth);
+        float2 plane=float2((p.x-640.)*105./(85.+depth),145.*log(1.+depth/62.));
+        float3 swell=canyonWave(plane*float2(.42,.91)+t*float2(-2.2,3.8));
+        float3 capillary=canyonWave(plane*float2(.92,2.1)+swell.rg*2.7+t*float2(3.6,6.1));
+        float2 slope=swell.rg*.76+capillary.gr*.31;
+        float2 bend=slope*float2(12.,4.5)*(.17+.83*perspective);
+        bend*=min(1.,max(0.,room*32.-1.4)*rsqrt(max(.00001,dot(bend,bend))));
+        float3 reflected=tex.SampleGrad(linearClamp,uv+bend/float2(1280.,600.),dx,dy).rgb;
+        float sheen=(.45*swell.b+.55*capillary.r)*(.06+.31*perspective);
+        result=lerp(base,reflected*exp2(sheen)+float3(.002,.003,.004)*max(0.,sheen),
+                    smoothstep(.02,.17,room)*smoothstep(0.,6.,depth));
+    }
+    return result;
+}
 #endif

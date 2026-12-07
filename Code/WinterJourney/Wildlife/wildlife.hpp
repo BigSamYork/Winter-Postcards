@@ -101,6 +101,15 @@ inline float attention(double t,uint32_t seed,int k){
     return (hash01(key^n)>.5f?1.f:-1.f)*(.21f+.21f*hash01(key^n^22))*gate(u,.04f,.79f,1.79f,2.85f);
 }
 inline Actor actor(const Scene&s,Lane l,unsigned model,int k) {
+    if(s.crossing){
+        // Metres in the actual body rig. Distance to the host lens, not a
+        // second miniature-stage transform, determines the projected size.
+        float size=model==Sow?1.12f:model==Cub?(k==1?.76f:.68f):
+                   model==Hind?.98f:model==Calf?(k==1?.80f:.72f):.94f;
+        // The tall cabin negative is framed much tighter than its meadow crop.
+        // Keep a single near-trail visitor readable without filling the postcard.
+        return {model,k,s.plate==2?size*.70f:size,l};
+    }
     bool main=(s.story==Story::Bears&&s.plate==23)||(s.story==Story::Deer&&s.plate==4)||
               (s.story==Story::Yeti&&(s.plate==29||s.plate==22));
     float scale=(model==Sow?.81f:model==Cub?(k==1?.50f:.44f):model==Hind?.70f:
@@ -183,7 +192,37 @@ inline Mark crownRoute(double time) {
     yaw=mix(yaw,1.624f,ease((t-177.50f)/2.25f));
     return {p,yaw};
 }
+inline Mark crossingRoute(const Scene& s,const Actor& a,double time){
+    unsigned key=personality(s.seed,a.ordinal,0x293f);
+    float clock=float(time)-a.ordinal*3.1f;
+    float u=(clock+.31f*std::sin(.58f*clock+5*hash01(key)))/31.5f;
+    float row=s.plate==2?575.f:s.plate==4?530.f:s.plate==23?490.f:s.plate==26?454.f:446.f;
+    float lateral=a.ordinal==1?-.30f:a.ordinal==2?.27f:0;
+    V center=s.cam.ground(640,row);
+    if(s.plate==4){
+        // The large photographed spruce blocks the western edge. Enter
+        // from the east, round a planted U-turn on the snow, leave east.
+        V pivot=s.cam.ground(700,row);
+        float radius=.77f+lateral,edge=s.cam.ground(1670,row-26).x;
+        float straight=edge-pivot.x,distance=u*(2*straight+pi*radius);
+        if(distance<straight)return {{edge-distance,0,center.z-radius},-pi*.5f};
+        if(distance>straight+pi*radius)return {{pivot.x+distance-straight-pi*radius,0,center.z+radius},pi*.5f};
+        float turn=(distance-straight)/radius;
+        return {{pivot.x-radius*std::sin(turn),0,center.z-radius*std::cos(turn)},turn-pi*.5f};
+    }
+    float side=(s.seed&1)?1.f:-1.f;
+    float half=s.cam.ground(1700,row-20).x;
+    float z=center.z+lateral+.075f*std::sin(2*pi*u+hash01(key)*4);
+    // At the cabin, go around the near side of the photographed stump.
+    float x=side*half*(2*u-1),dz=.075f*2*pi*std::cos(2*pi*u+hash01(key)*4);
+    if(s.plate==2){
+        float stump=s.cam.ground(449,589).x,q=(x-stump)/1.15f,hump=.36f*std::exp(-q*q);
+        z+=hump;dz-=hump*2*q/1.15f*(2*side*half);
+    }
+    return {{x,0,z},std::atan2(2*side*half,dz)};
+}
 inline Mark route(const Scene&s,const Actor&a,double t) {
+    if(s.crossing)return crossingRoute(s,a,t);
     if(nursery(s))return shoreRoute(s,a.ordinal,t);
     if(s.story==Story::Elves&&a.model==Walker)return crownRoute(t);
     bool young=a.model==Cub||a.model==Calf;
@@ -258,7 +297,7 @@ inline float blink(double t,uint32_t seed,int k){
 inline Draw walk(const Scene&s,const Actor&a) {
     const Bind&j=rigs[a.model];double t=s.time;float beat=float(wrap(t/stridePeriod(s,a)+strideOffset(s,a),1))*2*pi;
     float clock=float(wrap(t,1800)),shift=hash01(s.seed^(a.ordinal+28))*2*pi;
-    auto sc=nursery(s)?score(t,s.seed):familyScore(t,s.seed,a);auto m=route(s,a,t);
+    auto sc=s.crossing?Score{t,-1,0}:nursery(s)?score(t,s.seed):familyScore(t,s.seed,a);auto m=route(s,a,t);
     bool biped=a.model==Walker,bear=a.model==Sow||a.model==Cub,young=a.model==Cub||a.model==Calf;
     Draw d;d.group=Group::Wildlife;d.model=a.model;d.scale=a.scale;
     auto&p=d.pose;p.world=m.p;p.yaw=m.yaw;
@@ -272,7 +311,7 @@ inline Draw walk(const Scene&s,const Actor&a) {
                 a.model==Calf?gate(sc.restTime,9.f,11.6f,14.5f,16.6f)*.65f:0;
     float sniff=bear?gate(sc.restTime,7.3f,8.15f,9.2f,10.5f)+.23f*(1-sc.rest)*(.5f+.5f*std::sin(clock*1.31f+shift)):0;
     ShoreBeat shore{};
-    if(nursery(s)){
+    if(!s.crossing&&nursery(s)){
         shore=shoreBeat(visitClock(t,s.seed));
         if(a.model==Sow&&shore.west){
             stand=gate(sc.restTime,12.20f,14.40f,18.70f,20.75f);
@@ -492,6 +531,25 @@ inline void flight(const Scene&s,std::vector<Draw>&out) {
         out.push_back(trace);
     }
 }
+inline constexpr float townFlightSeconds=10.f;
+inline V townOwlPoint(const Scene& s,float t){
+    float cx=875.f+50.f*hash01(s.seed^639),radius=117.f+20.f*hash01(s.seed^860);
+    constexpr float enter=3.5f,loop=4.4f,leave=townFlightSeconds-enter-loop;
+    float speed=radius*2*pi/loop,high=87.f+12.f*hash01(s.seed^51);
+    float x,y,z;
+    if(t<enter){
+        float u=t/enter;
+        x=cx-speed*(enter-t)-(cx+100-speed*enter)*(1-u)*(1-u);
+        y=mix(23.f,high,ease((x-432.f)/(cx-432.f)));z=25;
+    }else if(t<enter+loop){
+        float a=(t-enter)*2*pi/loop;x=cx+radius*std::sin(a);
+        y=high+49.f*(1-std::cos(a));z=25.f-2.8f*(1-std::cos(a));
+    }else{
+        float u=(t-enter-loop)/leave;
+        x=cx+speed*leave*u+(1380-cx-speed*leave)*u*u;y=high-17.f*ease(u);z=25;
+    }
+    return s.cam.at(x,y,z);
+}
 inline void bird(const Scene&s,std::vector<Draw>&out){
     auto l=skyLane(s.plate);if(l.right-l.left<60)return;
     float offset=hash01(s.seed^934)*.31f;
@@ -500,12 +558,23 @@ inline void bird(const Scene&s,std::vector<Draw>&out){
     float x=(l.right+l.left)*.5f+w*.46f*u,y=l.y+l.depth*v;
     float depth=24+3.1f*v;Draw d;d.group=Group::Wildlife;d.model=Snowy;d.shadow=false;
     d.scale=l.y<30?.36f:w<200?.44f:.79f;
+    if(s.crossing){
+        float f=float(s.time/16.);float side=s.seed&1?1.f:-1.f;
+        x=640+side*(2*f-1)*760;y=l.y+.58f*l.depth*std::sin(f*2*pi+offset*9);
+    }
     auto&p=d.pose;p.world=s.cam.at(x,y,depth);
     V ahead=s.cam.at(x+w*.46f*v*.012f,y-l.depth*u*.012f,depth-3.1f*u*.012f);
     p.yaw=std::atan2(ahead.x-p.world.x,ahead.z-p.world.z);
+    if(s.crossing)p.yaw=((s.seed&1)?1.f:-1.f)*pi*.5f+.09f*v;
     float t=float(wrap(s.time,1000)),flap=std::sin(2*pi*2.18f*t+.8f);
     float glide=gate(float(wrap(s.time,5.7)),1.5f,2.35f,4.25f,5.55f);
     auto&j=rigs[Snowy];Rot bank=rz(.27f*u)*rx(.045f*v);
+    if(s.crossing&&s.plate==21){
+        float at=float(s.time);p.world=townOwlPoint(s,at);
+        V dir=townOwlPoint(s,at+.013f)-townOwlPoint(s,at-.013f);
+        p.yaw=std::atan2(dir.x,dir.z);d.scale=.79f;
+        bank=rz(.55f*gate(at,3.35f,4.05f,7.35f,8.05f))*rx(-.12f*dir.y/std::max(.001f,len(dir)));
+    }
     p.bones[0]=attach({}, {}, bank);p.bones[2]=attach(j[2],bank(j[2]),bank*ry(.12f*v));
     for(int k=0;k<2;k++){int i=3+k*3;float side=k?-1.f:1.f;
         Rot hum=bank*rz(side*(.14f+(1-glide)*.73f*flap));
@@ -526,13 +595,13 @@ inline void wildlife(const Scene&s,std::vector<Draw>&out) {
     if(s.story==Story::Owl){bird(s,out);return;}
     if(s.story!=Story::Bears&&s.story!=Story::Deer&&s.story!=Story::Yeti)return;
     auto l=groundLane(s.plate);if(l.right<=l.left)return;
-    if(meadow(s)){meadowFamily(s,l,out);return;}
+    if(!s.crossing&&meadow(s)){meadowFamily(s,l,out);return;}
     bool bears=s.story==Story::Bears,solo=s.story==Story::Yeti;
     int family=solo?1:l.right-l.left>650?3:l.right-l.left>270?2:1;
     for(int k=0;k<family;k++){
         unsigned model=solo?Walker:bears?(k?Cub:Sow):(k?Calf:Hind);
         out.push_back(walk(s,actor(s,l,model,k)));
     }
-    if(nursery(s)&&family==3){size_t n=out.size();familyAct(s,out[n-3],out[n-2],out[n-1]);}
+    if(!s.crossing&&nursery(s)&&family==3){size_t n=out.size();familyAct(s,out[n-3],out[n-2],out[n-1]);}
 }
 } // namespace winter

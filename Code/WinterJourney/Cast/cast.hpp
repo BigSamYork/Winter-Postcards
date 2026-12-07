@@ -32,6 +32,13 @@ struct Rig{
     }
     V shoulder(int k)const{return pose.bones[1](joints[id][6+k*6]);}
     V rest(int k,float swing=0)const{return shoulder(k)+V{k?-.055f:.055f,-(joints[id][2].y*.224f),.115f+swing};}
+    V walkHand(int k,float beat)const{
+        const auto& j=joints[id];int f=6+6*k;
+        float reach=len(j[f+1]-j[f])+len(j[f+2]-j[f+1])+.034f*j[2].y;
+        float side=k?-1.f:1.f,forward=.042f+side*.155f*beat;
+        float sideSpace=id==2?.345f:.285f;
+        return pose.bones[1](j[f]+V{side*sideSpace,-std::sqrt(.986f*.986f-forward*forward-sideSpace*sideSpace),forward}*reach);
+    }
     V palm(int k,V target){
         int f=6+6*k;tip[k]=world(chain(f,shoulder(k),target,{k?-.63f:.63f,-.86f,-.44f},true));return tip[k];
     }
@@ -58,6 +65,10 @@ template<class Travel> inline V step(Travel route,float t,int foot,float period,
     p.y+=std::min(.075f,.26f*len(b-a))*std::sin(pi*f);return p;
 }
 inline uint32_t hash(uint32_t x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;return x^(x>>16);}
+inline float walkBeat(float t,float period,float speed){
+    // At .58 of a stride the same-side boot is furthest aft, not forward.
+    return -std::cos(2*pi*(t/period-.055f))*speed;
+}
 #include "snowball_game.hpp"
 inline Rig walker(unsigned model,Camera cam,float t,float x,float y,float dx,float dy,float size,float look,float wave){
     float d=std::hypot(dx,dy);auto route=[&](float tt){
@@ -67,8 +78,9 @@ inline Rig walker(unsigned model,Camera cam,float t,float x,float y,float dx,flo
     auto path=route(t);Rig r(model,path.p,path.yaw,size);
     float speed=sat(std::abs(std::sin(t*.105f))*d/305),arm=std::sin(2*pi*t/1.01f)*speed;
     r.begin(r.local(step(route,t,0,1.01f,.098f*size)),r.local(step(route,t,1,1.01f,.098f*size)),.031f,.067f,.071f*arm,look-.14f*arm,.018f*std::sin(.7f*t),arm);
-    r.palm(0,mix(r.rest(0,.12f*arm),r.shoulder(0)+V{.24f+.073f*std::sin(t*5),.17f,.12f},wave));
-    r.palm(1,r.rest(1,-.12f*arm));return r;
+    float beat=walkBeat(t,1.01f,speed);
+    r.palm(0,mix(r.walkHand(0,beat),r.shoulder(0)+V{.24f+.073f*std::sin(t*5),.17f,.12f},wave));
+    r.palm(1,r.walkHand(1,beat));return r;
 }
 inline void santa(const Scene& s,std::vector<Draw>& out){
     float t=float(s.time)+float(s.seed%23)*.21f;
@@ -123,8 +135,9 @@ inline void incidental(const Scene& s,std::vector<Draw>& out){
     float t=float(s.time);
     if(s.story==Story::Snowman){auto& d=prop(out,14,s.cam.ground(972,538),1.04f,-.20f);
         for(int k=0;k<2;k++){float side=k?1.f:-1.f;V p{side*.24f,.98f,.02f};d.pose.bones[1+k]=attach(p,p,rz(side*.24f*std::sin(.72f*t+k)));}
-        float smile=.5f-.5f*std::cos(t*.54f);for(int k=0;k<5;k++)d.pose.bones[4+k].offset.y=.013f*smile*(k-2)*(k-2);
-        float blink=std::fmod(t+1.4f,5.37f);for(int k=0;k<2;k++){V p{k?.082f:-.082f,1.405f,.198f};Rot r;r.y.y=1-.92f*curve(blink,0,.09f)*(1-curve(blink,.14f,.28f));d.pose.bones[9+k]=attach(p,p,r);}
+        float smile=.5f-.5f*std::cos((2*pi/14)*t);
+        for(int k=4;k<=10;k++)d.pose.bones[k].offset=joints[14][k]*smile;
+        float blink=std::fmod(t+1.4f,5.37f);for(int k=0;k<2;k++){V p{k?.082f:-.082f,1.405f,.198f};Rot r;r.y.y=1-.92f*curve(blink,0,.09f)*(1-curve(blink,.14f,.28f));d.pose.bones[11+k]=attach(p,p,r);}
     }else if(s.story==Story::Lantern){
         auto r=walker(5,s.cam,t,482,487,346,58,1.08f,.18f,0);r.emit(out);prop(out,10,r.tip[1],.78f,r.pose.yaw);
     }else if(s.story==Story::Peek){
@@ -135,8 +148,8 @@ inline void incidental(const Scene& s,std::vector<Draw>& out){
             r.palm(0,r.rest(0));r.palm(1,r.rest(1));r.emit(out,false);}
     }else if(s.story==Story::Gifts){
         struct Stroll{unsigned id;float x,y,dx,dy,phase,size;};
-        constexpr Stroll sidewalk[]={{0,553,430,-121,110,0,1.0f},{1,576,447,-95,92,15,1.02f},
-            {5,675,437,147,94,9,1.01f},{8,692,430,173,115,25,.95f},{6,595,422,-46,36,35,.95f}};
+        constexpr Stroll sidewalk[]={{0,465,410,-388,99,0,1.0f},{1,576,447,-95,92,15,1.02f},
+            {5,675,437,147,94,9,1.01f},{8,775,417,412,109,25,.95f},{6,595,422,-46,36,35,.95f}};
         for(auto path:sidewalk){
             auto extra=walker(path.id,s.cam,t+path.phase+(s.seed%19)*.21f,path.x,path.y,path.dx,path.dy,path.size,.11f,0);
             extra.emit(out);

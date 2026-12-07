@@ -21,12 +21,16 @@ inline void line(std::vector<Draw>& o,unsigned id,V a,V b){
     auto d=item(id,a);d.scale=len(b-a);if(d.scale<.0005f)return;
     d.pose.bones[0].r=aim({1,0,0},b-a);d.shadow=false;o.push_back(d);
 }
+inline unsigned bodyRig(unsigned id){
+    return id==PineBuyer?unsigned(Clerk):id==TrailHanger?unsigned(DriverActor):id;
+}
 inline const Bind& bind(unsigned id){
+    id=bodyRig(id);
     if(id==Clerk)return ClerkBind;if(id==DriverActor)return DriverActorBind;
     if(id==Child)return ChildBind;return GuestBind;
 }
 inline V grip(const Draw& d,int k){
-    return world(d,d.pose.bones[8+k*6](grips[d.model-Clerk][k]));
+    return world(d,d.pose.bones[8+k*6](grips[bodyRig(d.model)-Clerk][k]));
 }
 inline void chain(Pose& p,const Bind& j,int b,V root,V target,V pole,Rot end){
     V a=j[b],h=j[b+1],c=j[b+2],dir=unit(target-root);
@@ -41,7 +45,7 @@ inline void chain(Pose& p,const Bind& j,int b,V root,V target,V pole,Rot end){
     p.bones[b+1]=attach(h,elbow,aim(c-h,tip-elbow));p.bones[b+2]=attach(c,tip,end);
 }
 inline void arm(Draw& d,int k,V target){
-    auto& p=d.pose;auto& j=bind(d.model);int b=6+k*6;V palm=grips[d.model-Clerk][k]-j[b+2];
+    auto& p=d.pose;auto& j=bind(d.model);int b=6+k*6;V palm=grips[bodyRig(d.model)-Clerk][k]-j[b+2];
     V from=p.bones[1](j[b]),direction=unit(target-from);
     // Drive the pinch point, rather than attaching parcels to an unposed wrist.
     Rot hand=aim(palm,direction);V wrist=target-hand(palm);
@@ -81,11 +85,14 @@ inline Draw seated(unsigned id,V p,float yaw,float seat,float deck,float lean,fl
     return d;
 }
 inline void walking(Draw& d,float distance,float strength){
+    const auto& j=bind(d.model);
     for(int k=0;k<2;k++){
         float u=phase(distance/1.08f+k*.5,1),sw=sat((u-.56f)/.44f),arc=std::sin(pi*sw);
         float off=1.08f*(.28f-u+ease(sw));float z=.058f+off*strength;
         sole(d,k,{k?-.135f:.135f,strength*.123f*arc*arc,z},rx(-.18f*arc*strength));
-        arm(d,k,{k?-.244f:.244f,.913f,.17f-off*.72f*strength});
+        int b=6+6*k;V shoulder=d.pose.bones[1](j[b]);
+        float reach=len(j[b]-j[b+1])+len(j[b+1]-j[b+2])+len(grips[bodyRig(d.model)-Clerk][k]-j[b+2]);
+        arm(d,k,shoulder+V{(k?-1.f:1.f)*.096f,-.935f*reach,.042f-off*.27f*strength});
     }
 }
 inline void puffs(std::vector<Draw>& o,V vent,double time,float speed,bool stove,uint32_t seed){
@@ -100,12 +107,47 @@ inline void puffs(std::vector<Draw>& o,V vent,double time,float speed,bool stove
         d.pose.bones[0].r=rz(.37f*curl);if(d.opacity>.004f)o.push_back(d);
     }
 }
+inline void signboard(std::vector<Draw>& o,unsigned id,V p,float yaw,uint32_t seed){
+    auto d=item(id,p,yaw);
+    auto& j=id==StationSign?StationSignBind:id==CutterSign?CutterSignBind:SledSignBind;
+    uint32_t state=seed^((id+1)*0x85ebca6bu);
+    auto roll=[&](){
+        uint32_t v=(state+=0x9e3779b9u);v^=v>>16;v*=0x21f0aaadu;v^=v>>15;v*=0x735a2d97u;
+        return float((v^(v>>15))>>8)*(1.f/16777216);
+    };
+    float width=j[17].x,height=j[17].y;
+    for(int half=0;half<2;half++){
+        int n=2+int(5*roll());float side=half?1.f:-1.f;
+        for(int k=0;k<6;k++){
+            int b=1+half*6+k;V root=j[b];Rot scale;
+            if(k<n){
+                float slot=(k+.19f+.62f*roll())/n;
+                root.x=side*width*(.044f+.453f*slot);
+                float girth=std::min(.73f+.62f*roll(),.453f*width/(n*.17f*height));
+                scale.x.x=scale.z.z=girth;
+                scale.y.y=.34f+1.01f*roll();
+            }else{
+                // Retract unused growth inside opaque wood, never through the lettering.
+                root={0,j[17].z,0};scale.x.x=scale.y.y=scale.z.z=.01f;
+            }
+            d.pose.bones[b]=attach(j[b],root,scale);
+        }
+    }
+    int deep=int(4*roll()),light=(deep+1+int(3*roll()))%4;
+    for(int k=0;k<4;k++){
+        float amount=k==deep?1.13f:k==light?.44f:.67f+.32f*roll();
+        Rot scale;scale.x.x=amount*(.80f+.33f*roll());scale.y.y=amount*(.75f+.40f*roll());
+        scale.z.z=.74f+.54f*roll();
+        d.pose.bones[13+k]=attach(j[13+k],j[13+k],scale);
+    }
+    o.push_back(d);
+}
 inline void train(const Scene& s,std::vector<Draw>& o){
     V center=s.cam.ground(640,456);const float r=.50f,top=.121f,velocity=1.56f;
     float edge=std::abs(s.cam.ground(1280,456).x-center.x);
     for(int k=-int(std::ceil(edge/2.7f))-2;k<=int(std::ceil(edge/2.7f))+2;k++)
         solid(o,Track,center+V{2.7f*k,0,0});
-    solid(o,StationSign,s.cam.ground(221,446));
+    signboard(o,StationSign,s.cam.ground(221,446),0,s.seed);
     float span=2*edge+25.4f;
     float dist=phase(s.time*velocity+edge+4.9,span);
     V engine=center+V{dist-edge-5,0,0};
@@ -151,45 +193,19 @@ inline void train(const Scene& s,std::vector<Draw>& o){
     engineer.shadow=false;o.push_back(engineer);
     puffs(o,engine+V{1.28f,2.59f,0},s.time,velocity,false,s.seed);
 }
+#include "fair_visit.hpp"
 inline void marketScene(const Scene& s,std::vector<Draw>& o){
-    float t=phase(s.time,20);V c=s.cam.ground(693,558);
+    V c=s.cam.ground(693,558);
     solid(o,Stall,c);
     V mill=s.cam.ground(488,536);solid(o,QuernHouse,mill);
     double rotor=s.time*.84+.28*std::sin(s.time*.32)+.17*(s.seed%7);
     turn(o,Sails,mill+V{0,1.88f,.63f},rz(float(std::fmod(rotor,2*pi))));
     turn(o,Millstone,mill+V{0,.53f,.68f},ry(float(std::fmod(-2.5*rotor,2*pi))));
     puffs(o,c+V{-1.14f,2.98f,-1.15f},s.time,0,true,s.seed);
-    float enter=beat(t,0,5.2f),leave=beat(t,14.9f,20.f);
-    V stop=c+V{.67f,0,.32f},approach=s.cam.ground(1405,681)-stop;
-    float walk=1-enter+leave,travel=len(approach)*(enter+leave);
-    float stride=std::min(1.f,walk*10),enterYaw=std::atan2(-approach.x,-approach.z);
-    float rot=mix(enterYaw,-1.99f,beat(t,4.0f,5.45f));
-    rot=mix(rot,enterYaw-pi,beat(t,14.15f,15.6f));
-    Draw seller=actor(Clerk,c+V{-.10f,0,-.265f},.97f,{0,-.038f,0},.10f,.14f*std::sin(t*.8f),t);
-    Draw buyer=actor(village_art::Guest,stop+approach*walk,rot,{0,-.068f+.019f*stride*std::cos(travel*11),0},
-                     .063f,-.11f,t);
-    walking(buyer,travel,stride);
-    V homeBuyer=grip(buyer,0),homeSeller=grip(seller,0);
-    V coinMeet=c+V{.277f,1.166f,.048f},bagMeet=c+V{.272f,1.263f,.058f};
-    V till=c+V{.39f,1.053f,-.17f},bagRest=c+V{.227f,1.204f,-.061f};
-    V pay=mix(homeBuyer,coinMeet,beat(t,5.35f,7.04f)*(1-beat(t,7.86f,8.91f)));
-    pay=mix(pay,bagMeet,beat(t,10.86f,12.10f)*(1-beat(t,12.81f,14.0f)));
-    arm(buyer,0,local(buyer,pay));
-    V sh=mix(homeSeller,coinMeet,beat(t,5.78f,7.10f));
-    sh=mix(sh,till,beat(t,7.85f,9.03f));sh=mix(sh,bagRest,beat(t,9.35f,10.34f));
-    sh=mix(sh,bagMeet,beat(t,10.62f,12.08f));sh=mix(sh,homeSeller,beat(t,12.80f,13.85f));
-    arm(seller,0,local(seller,sh));
-    arm(seller,1,{-.22f,1.01f,.20f+.043f*std::sin(t)});
-    o.push_back(seller);o.push_back(buyer);
-    if(t<9.31f){
-        V coin=t<7.48f?grip(buyer,0):grip(seller,0);
-        turn(o,Coin,coin,rx(.20f+1.36f*beat(t,8.15f,9.10f)));
-    }
-    V parcel=t<10.43f?bagRest:t<12.46f?grip(seller,0):grip(buyer,0);
-    turn(o,Bag,parcel,rz(.082f*std::sin(travel*5.7f)*leave));
+    fairVisit(s,c,o);
 }
 inline void doorScene(const Scene& s,std::vector<Draw>& o){
-    float t=float(std::max(0.,s.time));V sill=s.cam.ground(934,538);
+    float arrive=4.75f+.12f*(s.seed%5),t=float(std::max(0.,s.time))-arrive;V sill=s.cam.ground(934,538);
     V hook=s.cam.at(934,132,-sill.z);solid(o,DoorHook,hook);
     V hung=hook+V{0,-.229f,.019f};
     if(t>=16.f){solid(o,Wreath,hung);return;}
@@ -198,10 +214,15 @@ inline void doorScene(const Scene& s,std::vector<Draw>& o){
     V heading={-.84f,0,.5425864f};
     float exitYaw=std::atan2(heading.x,heading.z)+2*pi,pivot=beat(t,9.25f,10.85f);
     float distance=.89f*rampIntegral(t-10.85f,.68f),stride=ease(distance/.35f);
-    Draw d=actor(DriverActor,start+delta*away+heading*distance,mix(2.22f,exitYaw,pivot),
+    V origin=s.cam.ground(-760,1090),inDir=start-origin;float arrival=beat(t,-arrive,0);
+    float travel=len(inDir)*arrival,approaching=t<0?std::min(1.f,-t/.55f):0;
+    float yaw=mix(std::atan2(inDir.x,inDir.z),2.22f,beat(t,-1.05f,-.05f));
+    Draw d=actor(TrailHanger,mix(origin,start,arrival)+delta*away+heading*distance,mix(yaw,exitYaw,pivot),
                  {0,-.060f+.015f*stride*std::cos(distance*11.64f),0},
                  .055f+.055f*up*(1-pivot),(.06f+.46f*away)*(1-pivot),t);
-    if(t>10.85f){
+    if(t<0){
+        walking(d,travel,approaching);
+    }else if(t>10.85f){
         V resting[]={grip(d,0),grip(d,1)};
         walking(d,distance,stride);
         if(stride<1)for(int k=0;k<2;k++)arm(d,k,local(d,mix(resting[k],grip(d,k),stride)));
@@ -215,14 +236,15 @@ inline void doorScene(const Scene& s,std::vector<Draw>& o){
             sole(d,k,local(d,foot));
         }
     }
-    V low=start+V{.22f,1.02f,-.210f};
+    float carryYaw=yaw-2.22f;
+    V low=mix(origin,start,arrival)+ry(carryYaw)({.22f,1.02f+.012f*approaching*std::sin(travel*11.64f),-.210f});
     V center=t>=4.28f?hung:mix(low,hung,up)+V{0,0,.074f*std::sin(pi*up)};
     float detach=beat(t,4.92f,6.22f);
     for(int k=0;k<2&&detach<1;k++){
-        V contact=center+(k?V{.108f,.173f,.027f}:V{-.180f,-.105f,.027f});
+        V contact=center+ry(carryYaw)(k?V{.108f,.173f,.027f}:V{-.180f,-.105f,.027f});
         arm(d,k,mix(local(d,contact),local(d,grip(d,k)),detach));
     }
-    o.push_back(d);solid(o,Wreath,center);
+    o.push_back(d);solid(o,Wreath,center,carryYaw);
 }
 constexpr float horseStride=1.50f,horseSpeed=1.18f,horseDuty=.635f;
 // Looking down +X, horse-left is -Z. LH, LF, RH, RF strike at successive quarters.
@@ -321,7 +343,7 @@ inline void cutterRig(std::vector<Draw>& o,V seat,float distance,float t){
 }
 inline void cutterScene(const Scene& s,std::vector<Draw>& o){
     V center=s.cam.ground(640,494);float edge=std::abs(s.cam.ground(1280,494).x-center.x);
-    solid(o,CutterSign,s.cam.ground(1002,455),-.08f);
+    signboard(o,CutterSign,s.cam.ground(1002,455),-.08f,s.seed);
     float distance=phase(s.time*horseSpeed+edge+4.6,2*edge+9.8);
     cutterRig(o,center+V{distance-edge-5.0f,0,0},distance,phase(s.time,100));
 }
@@ -338,7 +360,7 @@ inline void riddenSled(std::vector<Draw>& o,V pos,float yaw,float t){
     o.push_back(kid);
 }
 inline void sledScene(const Scene& s,std::vector<Draw>& o){
-    solid(o,SledSign,s.cam.ground(285,456),.08f);
+    signboard(o,SledSign,s.cam.ground(285,456),.08f,s.seed);
     float t=phase(s.time+3,10.8);float u=t/10.8f,progress=.64f*u+.36f*u*u;
     float px=mix(-203.f,1505.f,progress),py=457.f+76*progress+4.7f*std::sin(pi*progress);
     V pos=s.cam.ground(px,py),next=s.cam.ground(px+1,py+(76.f+4.7f*pi*std::cos(pi*progress))/1708.f);

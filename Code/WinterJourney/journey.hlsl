@@ -2,6 +2,7 @@
 #include "Tracks/tracks.hlsli"
 #include "Fire/fire.hlsli"
 #include "River/river.hlsli"
+#include "Street/street.hlsli"
 #include "Wildlife/photo_trees.hlsli"
 #include "NorthVillage/village31.hlsli"
 cbuffer Stage : register(b1){
@@ -29,6 +30,7 @@ Hit journeyVS(Vertex v){
     o.pos=projectStage(q);return o;
 }
 float4 journeyPS(Hit i):SV_Target{
+    streetClip(site.x,lens.xyz,i.world,drawInfo.z,keyLight.xyz);
     uint mat=(uint)drawInfo.x;float4 base=tex.Sample(linearClamp,i.uv);
     if(mat==19){
         // The same sapling is printed by day on 29 and by moonlight on 02.
@@ -100,11 +102,12 @@ float4 journeyPS(Hit i):SV_Target{
 float4 stageComposite(Quad i):SV_Target{
     float2 uv=i.uv,px=1./float2(1280,600);
     float4 mask=detail.Sample(linearClamp,uv);float time=site.y;
-    float river=mask.b*(site.x!=13&&!canyonRiverPlate(site.x));float2 v=uv;
+    float river=mask.b*(site.x!=13&&site.x!=20&&site.x!=30&&!canyonRiverPlate(site.x));float2 v=uv;
     v.x+=px.x*river*.94*sin(time*1.13+uv.y*331.+1.5*sin(uv.x*29));
     v.y+=px.y*river*.33*cos(.79*time+uv.x*36+uv.y*211.);
     float3 photo=tex.Sample(linearClamp,v).rgb;
     photo=canyonRiverPhoto(photo,uv,site.x,time);
+    if(site.x==20)photo=superiorLake(photo,uv,mask.b,time);
     if(site.x==21){
         float2 local=uv*float2(1280,600)-float2(400,436);
         [branch]if(all(local>=0)&&all(local<float2(224,96))){

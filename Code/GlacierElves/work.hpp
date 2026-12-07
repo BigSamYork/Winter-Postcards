@@ -4,6 +4,11 @@
 namespace workshop {
 using namespace rink;
 constexpr float height=2.477f,radius=1.04f,rung=.222f,length=2.686454f,cycle=188.f;
+#ifdef WINTER_JOURNEY
+constexpr bool stagedWorkshop=true;
+#else
+constexpr bool stagedWorkshop=false;
+#endif
 constexpr V tree{2.11672f,0,-8.23171f};
 constexpr V hooks[]{
 #include "Build/anchors.inc"
@@ -21,7 +26,7 @@ struct Ladder {
 inline Ladder ladder(float t){
     float travel=fade(t,74,85),strike=fade(t,164,168);
     float lift=fade(t,70,74)*(1-fade(t,85,89))+strike;
-    float angle=mix(-1.165f,.84f,travel);V r=facing(angle),w{r.z,0,-r.x};
+    float angle=mix(stagedWorkshop?-1.48f:-1.165f,.84f,travel);V r=facing(angle),w{r.z,0,-r.x};
     float lean=mix(std::atan2(radius,height),.066f,lift);
     V up=r*(-std::sin(lean))+V{0,std::cos(lean),0};
     return {{{w,up,cross(w,up)},r*radius+V{2.75f*fade(t,168,179),.113f*lift,.045f*fade(t,168,179)}},r,w};
@@ -45,13 +50,17 @@ struct Mark {V p;float angle;};
 inline Mark blendMark(Mark a,Mark b,float f){return {mix(a.p,b.p,f),blendAngle(a.angle,b.angle,f)};}
 inline Mark layout(float t,int who){
     Ladder l=ladder(t);int s=who?1:-1;float section=who?-1.f:1.f;
-    auto low=[&](int i){V p=hooks[who*7+i]+V{s*.246f,0,.16f};p.y=0;return Mark{p,bearing({-s*.246f,0,-.16f})};};
+    auto low=[&](int i){
+        V offset{s*.246f,0,.16f};
+        if(stagedWorkshop&&!who&&!i)offset={-.13f,0,.33f};
+        V p=hooks[who*7+i]+offset;p.y=0;return Mark{p,bearing(offset*(-1))};
+    };
     Mark m=low(0);for(int i=1;i<=3;i++)m=blendMark(m,low(i),fade(t,schedule[who*7+i]-1.8f,schedule[who*7+i]-.15f));
     V r=l.radial,w=l.across,b=r*radius;
-    Mark climb{b+r*.13f,bearing(r*(-1))};
+    Mark climb{b+r*(stagedWorkshop?.265f:.13f),bearing(r*(-1))};
     V rail=l.at(.77f);rail.y=0;
-    Mark team{rail+w*(section*.294f)+r*.118f,bearing(w*(-section*.78f)-r*.61f)};
-    Mark brace{rail+w*(section*.293f)+r*.13f,bearing(w*(-section*.78f)-r*.62f)};
+    Mark team{rail+w*(section*(stagedWorkshop?.438f:.294f))+r*(stagedWorkshop?.15f:.118f),bearing(w*(-section*.78f)-r*.61f)};
+    Mark brace{rail+w*(section*(stagedWorkshop?.438f:.293f))+r*(stagedWorkshop?.15f:.13f),bearing(w*(-section*.78f)-r*.62f)};
 #ifndef WINTER_JOURNEY
     if(!who){
         float pass=fade(t,122,125)*(1-fade(t,130.7f,133.7f));
@@ -69,7 +78,15 @@ inline Mark layout(float t,int who){
     Mark aside{rail+w*(section*.46f)+r*.35f,bearing(r*(-1))};
     m=blendMark(m,aside,fade(t,133,137));
 #endif
-    return blendMark(m,team,fade(t,158.2f,162.5f));
+    m=blendMark(m,team,fade(t,158.2f,162.5f));
+    if(!stagedWorkshop)return m;
+    // At ground level go around the foot of the ladder, not diagonally
+    // through the little bay bounded by the two rails.
+    float lateral=std::abs(dot(m.p-b,w)),front=dot(m.p-b,r);
+    float width=1-fade(lateral,.25f,.435f);
+    float pad=t<24.f?0:width*std::max(0.f,.32f-front);
+    m.p=m.p+r*pad;
+    return m;
 }
 inline V flatSole(float t,int who,int foot){
     auto m=layout(t,who);return m.p+ry(m.angle)({foot?-.068f:.068f,0,0});
@@ -79,7 +96,7 @@ inline V groundStep(float t,int who,int foot){
     float phase=t/period+foot*.5f+who*.29f;phase-=std::floor(phase);
     float at=t+(.5f*stance-phase)*period;
     V a=flatSole(at,who,foot),b=flatSole(at+period,who,foot);
-    float f=sat((phase-stance)/(1-stance));V p=mix(a,b,ease(f));
+    float f=sat((phase-stance)/(1-stance));V p=stagedWorkshop?flatSole(at+period*ease(f),who,foot):mix(a,b,ease(f));
     p.y=std::min(.085f,.36f*len(b-a))*std::sin(pi*f);return p;
 }
 struct Elf {Pose pose;std::array<V,2> hands{},feet{},desired{},pouch{};int active=-1,hand=0;float reachError=0;};
@@ -88,14 +105,18 @@ inline int starHand(int who){return who?1:0;}
 inline Elf elf(const Bind& j,float t,int who,V exchangePoint){
     Elf e;auto m=layout(t,who);Ladder l=ladder(t);
     bool high=onLadder(t,who);float level=climbing(t,who);
-    V foot[2];float outside=.115f;
+    V foot[2];float outside=stagedWorkshop?.32f:.115f;
     if(high){
         for(int k=0;k<2;k++){
             float n=std::floor(level),f=sat(2*(level-n)-k);
             float u=n+ease(f);V p=l.at(rung*u,k?.062f:-.062f);
-            p=p+l.radial*(outside*(1-ease(u))+.043f*std::sin(pi*f));foot[k]=p;
+            // The ball of the boot bears on the upper surface of the rung.
+            // The moving boot swings towards the climber until its toe clears it.
+            p=p+l.radial*(mix(outside,stagedWorkshop?.054f:0.f,ease(u))+(stagedWorkshop?.127f:.043f)*std::sin(pi*f));
+            if(stagedWorkshop)p.y+=.015f*ease(u);
+            foot[k]=p;
         }
-        m.p=(foot[0]+foot[1])*.5f+l.radial*(.028f*ease(level));
+        m.p=(foot[0]+foot[1])*.5f+l.radial*((stagedWorkshop?.074f:.028f)*ease(level));
         m.angle=bearing(l.radial*(-1));m.p.y=0;
     }else for(int k=0;k<2;k++)foot[k]=groundStep(t,who,k);
     auto local=[&](V p){return ry(-m.angle)(p-m.p);};
@@ -113,8 +134,10 @@ inline Elf elf(const Bind& j,float t,int who,V exchangePoint){
     float brace=(who?fade(t,28,30)*(1-fade(t,66,69)):fade(t,88.9f,91.6f)*(1-fade(t,dismount,dismount+3)));
     float fs=(foot[0].y+foot[1].y)*.5f;
     float lean=.045f+.18f*reach+.13f*ease(level)+.10f*carry+.27f*crouch;
+    if(stagedWorkshop)lean+=(high?.31f*reach:0)+.16f*carry;
     V hip=(j[3]+j[9])*.5f;
-    V pelvis={0,hip.y-j[17].y+fs-.041f-crouch+breath,high?.007f:-.016f};
+    float shift=stagedWorkshop?.045f*carry:0;
+    V pelvis={0,hip.y-j[17].y+fs-.041f-crouch-shift+breath,(high?.007f:-.016f)+shift};
     for(int k=0;k<2;k++){int f=3+k*6;V ankle=local(foot[k])-(j[17+k]-j[f+2]);
         V d=j[f]-hip;float span=(len(j[f+1]-j[f])+len(j[f+2]-j[f+1]))*.997f;
         float x=d.x-ankle.x,z=d.z+pelvis.z-ankle.z;

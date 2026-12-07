@@ -1,0 +1,105 @@
+// Included inside village_pose. All cues are functions of the card's forward clock.
+struct FairRound {
+    float t;uint32_t key;bool busy;int side;
+    explicit FairRound(const Scene& s){
+        double clock=std::max(0.,s.time),round=std::floor(clock/65.);
+        t=float(clock-65.*round);
+        auto n=uint32_t(std::fmod(round,4294967296.));
+        key=shuffleKey(s.seed+0x9e3779b9u*n);
+        busy=((shuffleKey(s.seed)^n)&1)!=0;side=key&4?1:-1;
+    }
+    float sale(int i)const{return 7.f+i*(busy?11.f:19.f);}
+    unsigned model(int i)const{
+        constexpr unsigned ids[]={village_art::Guest,PineBuyer,DriverActor};
+        return ids[((key>>5)%3+i*(key&2?2:1))%3];
+    }
+};
+inline float faceTurn(float a,float b,float u){return a+std::remainder(b-a,2*pi)*u;}
+struct FairPath {
+    V pos;float yaw,distance=0,stride=0;
+    void leg(float t,float a,float b,V from,V to,float nextYaw){
+        if(t<a)return;
+        V v=to-from;float lenV=len(v),dir=std::atan2(v.x,v.z),u=sat((t-a)/(b-a));
+        // The middle of a crossing keeps its walking speed, not an eased sprint.
+        constexpr float r=.14f;
+        float progress=u<r?u*u/(2*r):u>1-r?1-r-(1-u)*(1-u)/(2*r):u-r*.5f;
+        pos=mix(from,to,progress/(1-r));distance+=lenV*progress/(1-r);
+        stride=std::min({1.f,u/r,(1-u)/r});
+        yaw=faceTurn(faceTurn(yaw,dir,beat(u,0,.19f)),nextYaw,beat(u,.80f,1));
+    }
+};
+struct Customer {
+    Draw d;float age,enter,end;
+};
+inline Customer customer(const Scene& s,V c,const FairRound& r,int i){
+    float sale=r.sale(i),t=r.t;
+    int side=r.busy?(i==0?-r.side:r.side):r.side*(i==1?-1:1);
+    V stop=c+V{.67f,0,.32f},wait1=stop+V{r.side*.99f,0,1.33f},wait2=stop+V{r.side*1.93f,0,2.38f};
+    V entry=s.cam.ground(side>0?1480.f:-200.f,583);
+    // Depart via a separate foreground aisle, not back through the waiting people.
+    int exitSide=r.busy?-r.side:-side;
+    V bend=stop+V{.37f*exitSide,0,2.24f},exit=s.cam.ground(exitSide>0?1480.f:-200.f,589);
+    float start=r.busy?(i==0?0.f:i==1?1.8f:4.7f):sale-7.f,end=sale+16.8f;
+    constexpr float atCounter=-1.99f;
+    float facing=std::atan2(-r.side*.99f,-1.33f);
+    FairPath path{entry,std::atan2(stop.x-entry.x,stop.z-entry.z)};
+    if(r.busy&&i){
+        path.leg(t,start,i==1?9.1f:12.25f,entry,i==1?wait1:wait2,facing);
+        if(i==2)path.leg(t,15.95f,18.1f,wait2,wait1,facing);
+        path.leg(t,sale-3.10f,sale,wait1,stop,atCounter);
+    }else path.leg(t,start,sale,entry,stop,atCounter);
+    float turn=beat(t,sale+6.04f,sale+7.13f),outYaw=std::atan2(bend.x-stop.x,bend.z-stop.z);
+    path.yaw=faceTurn(path.yaw,outYaw,turn);
+    float finalYaw=std::atan2(exit.x-bend.x,exit.z-bend.z);
+    path.leg(t,sale+7.13f,sale+9.65f,stop,bend,finalYaw);
+    path.leg(t,sale+9.65f,end,bend,exit,finalYaw);
+    float gait=path.distance+.055f*(r.key%11)+.16f*i;
+    Draw d=actor(r.model(i),path.pos,path.yaw,{0,-.071f+.012f*path.stride*std::cos(gait*11.64f),0},
+                 .052f,.05f*std::sin(t*.72f+i),t);
+    walking(d,gait,path.stride);
+    return {d,t-sale,start,end};
+}
+inline void fairVisit(const Scene& s,V c,std::vector<Draw>& o){
+    FairRound r(s);int active=0;
+    for(int i=1;i<3;i++)if(r.t>=r.sale(i))active=i;
+    float a=r.t-r.sale(active);
+    V coin=c+V{.277f,1.166f,.048f},offer=c+V{.272f,1.265f,.058f};
+    V till=c+V{.390f,1.079f,-.170f},rest=c+V{.227f,1.201f,-.061f};
+    V stock=c+V{.206f,.981f,-.484f},high=stock+V{0,.353f,0};
+    V sellerCoin={-.020f,0,0},buyerCoin={.020f,0,0};
+    V sellerLoop={0,.009f,-.027f},buyerLoop={0,.009f,.027f};
+    Draw clerk=actor(Clerk,c+V{-.10f,0,-.265f},.97f,{0,-.038f,0},.10f,.13f*std::sin(r.t*.74f),r.t);
+    V home=grip(clerk,0),hand=mix(home,coin+sellerCoin,beat(a,.22f,1.30f));
+    hand=mix(hand,till+sellerCoin,beat(a,1.82f,2.68f));
+    hand=mix(hand,rest+sellerLoop,beat(a,2.98f,3.83f));
+    hand=mix(hand,offer+sellerLoop,beat(a,4.14f,5.08f));
+    hand=mix(hand,high+sellerLoop,beat(a,5.80f,6.53f));
+    hand=mix(hand,stock+sellerLoop,beat(a,6.54f,7.02f));
+    hand=mix(hand,high+sellerLoop,beat(a,7.21f,7.96f));
+    hand=mix(hand,rest+V{0,.132f,0}+sellerLoop,beat(a,8.0f,8.67f));
+    hand=mix(hand,rest+sellerLoop,beat(a,8.68f,9.24f));
+    hand=mix(hand,home,beat(a,9.52f,10.48f));
+    arm(clerk,0,local(clerk,hand));o.push_back(clerk);
+    if(a<3.97f||a>=9.38f)solid(o,Bag,rest);
+    else if(a<5.46f||a>=7.08f)solid(o,Bag,grip(clerk,0)-sellerLoop);
+    if(a>=1.55f&&a<3.12f){
+        V pin=grip(clerk,0)-sellerCoin;
+        if(a>=2.83f)pin=till+V{0,-.096f*beat(a,2.83f,3.12f),0};
+        solid(o,Coin,pin);
+    }
+    for(int i=0;i<3;i++){
+        auto person=customer(s,c,r,i);auto& d=person.d;float u=person.age;
+        if(r.t<person.enter||r.t>=person.end)continue;
+        V idle=grip(d,0);
+        V pay=mix(idle,coin+buyerCoin,beat(u,0,1.22f)*(1-beat(u,1.84f,2.75f)));
+        V carrying=idle+ry(d.pose.yaw)({.088f,.047f,.045f});
+        pay=mix(pay,offer+buyerLoop,beat(u,4.20f,5.12f));
+        pay=mix(pay,carrying,beat(u,5.80f,6.92f));
+        arm(d,0,local(d,pay));o.push_back(d);
+        if(u<1.55f)solid(o,Coin,grip(d,0)-buyerCoin);
+        if(u>=5.46f){
+            float yaw=faceTurn(0,d.pose.yaw,beat(u,5.80f,7.13f));
+            solid(o,Bag,grip(d,0)-ry(yaw)(buyerLoop),yaw);
+        }
+    }
+}

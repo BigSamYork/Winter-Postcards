@@ -2,15 +2,15 @@
 // Included in winter::town, after the cast rig and its planted-step solver.
 namespace snow_game {
 constexpr float exchange=4.5f,ballSize=.85f,gravity=9.81f;
-struct Patch {Story story;int plate;float x,y,size;};
+struct Patch {Story story;int plate;float x,y,size,inset=0;};
 constexpr Patch meadow{Story::Snowballs,29,660,490,1};
 constexpr Patch cameos[]={
-    {Story::Snowman,4,675,517,.44f},
+    {Story::Snowman,4,735,523,1.f,.46f},
     {Story::Cutter,26,272,420,.51f},
     {Story::Quiet,3,634,337,.164f}
 };
-struct Pitch {V center;float size;uint32_t key;};
-inline Pitch pitch(const Scene& s,const Patch& p){return {s.cam.ground(p.x,p.y),p.size,hash(s.seed^0xd1b54a35u)};}
+struct Pitch {V center;float size;uint32_t key;float inset=0;};
+inline Pitch pitch(const Scene& s,const Patch& p){return {s.cam.ground(p.x,p.y),p.size,hash(s.seed^0xd1b54a35u),p.inset};}
 inline const Patch* invited(const Scene& s){
     for(const auto& p:cameos)if(s.plate==p.plate&&s.story==p.story&&hash(s.seed^(p.plate*0x9e3779b9u))%4==0)return &p;
     return nullptr;
@@ -47,7 +47,7 @@ struct Rally {
         auto& f=feet[k];float u=fraction(f.phase+t/f.loop);
         float in=envelope(u,.01f,.25f,.38f,.73f);
         float hook=envelope(u,.035f,.22f,.26f,.46f)-envelope(u,.48f,.67f,.72f,.97f);
-        return {f.side*(1.69f-.75f*in),0,f.side*(.15f+(.34f+.08f*k)*hook)};
+        return {f.side*(1.69f-.75f*in-g.inset*(1-in)),0,f.side*(.15f+(.34f+.08f*k)*hook)};
     }
     float phase(int k,float t,int h=0)const{return fraction(feet[k].stepPhase+t/feet[k].step+.5f*h);}
     Path path(int k,float t)const{

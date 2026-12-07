@@ -1,5 +1,5 @@
 #pragma once
-#include "route.hpp"
+#include "show_types.hpp"
 
 namespace winter {
 enum class Guest {None,Bears,Deer,Yeti,Elves,Nativity,Cutter,Sled};
@@ -10,6 +10,10 @@ struct Visits{
 };
 inline Visits visits(const Scene& s){
     Visits v;
+    if(s.plate==21){
+        v.owl=(shuffleKey(s.seed^0x83ed2781u)&3u)==0;
+        return v;
+    }
     if(s.story==Story::Elves||s.story==Story::Rink||s.story==Story::Sleigh||s.story==Story::Peek)return v;
     auto ticket=shuffleKey(s.seed^0x379df781u);auto place=shuffleKey(s.seed^0x79e23b5du);
     if((place%100)<38){
@@ -29,28 +33,20 @@ inline Visits visits(const Scene& s){
     Guest pool[8];unsigned count=0;
     auto add=[&](Guest g){pool[count++]=g;};
     if(s.plate==2||s.plate==29||s.plate==26||s.plate==4){
-        if(s.story!=Story::Deer&&s.story!=Story::Bears){add(Guest::Deer);add(Guest::Bears);}
+        if(s.story!=Story::Deer&&s.story!=Story::Bears){add(Guest::Deer);if(s.story!=Story::Nativity)add(Guest::Bears);}
         if(s.story!=Story::Yeti)add(Guest::Yeti);
     }
     if(s.plate==29||s.plate==26||(s.plate==4&&s.story==Story::Snowman)){add(Guest::Elves);}
-    if(s.plate==29||s.plate==26||s.plate==2){add(Guest::Nativity);}
+    if((s.plate==29||s.plate==26||s.plate==2)&&s.story!=Story::Bears){add(Guest::Nativity);}
     if((s.plate==24&&s.story==Story::Express)||(s.plate==29&&s.story==Story::Snowballs)){add(Guest::Cutter);add(Guest::Sled);}
     if(count)v.cast=pool[shuffleKey(ticket)%count];
     if(s.plate==2&&v.cast!=Guest::None)v.fire={}; // one narrow patch of approved snow
     return v;
 }
 inline bool isAnimal(Guest g){return g==Guest::Deer||g==Guest::Bears||g==Guest::Yeti;}
-inline V trailMark(int plate){
-    switch(plate){
-    case 2:return {720,582,.81f};
-    case 4:return {865,522,.63f};
-    case 26:return {818,434,.58f};
-    case 29:return {753,445,.62f};
-    default:throw std::runtime_error("Missing background wildlife trail");
-    }
-}
+inline double arrivalStart(uint32_t seed){return 3.5+double(shuffleKey(seed^0x462ac55u)%43)*.1;}
 inline float arrivalClock(const Scene& s){
-    return float(s.time)-(3.5f+float(shuffleKey(s.seed^0x462ac55u)%43)*.1f);
+    return float(s.time-arrivalStart(s.seed));
 }
 inline V stageMark(int plate,Guest g){
     switch(plate){

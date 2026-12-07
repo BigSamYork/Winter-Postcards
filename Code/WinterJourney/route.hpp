@@ -1,10 +1,9 @@
 #pragma once
-#include "show_types.hpp"
+#include "visits.hpp"
 #include <deque>
 #include <random>
 
 namespace winter {
-inline uint32_t shuffleKey(uint32_t x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;return x^(x>>16);}
 struct Card{Story story;int plate;uint32_t seed=0;};
 inline int setting(int plate){if(plate==2||plate==29)return 2;if((plate>=5&&plate<=9)||plate==15)return 5;return plate;}
 inline const char* title(Story s){
@@ -38,6 +37,7 @@ public:
 struct Playing{Card card;double clock=0,holdAge=0;double bearStart=-1,yetiStart=-1;};
 struct JourneyClock{
     static constexpr double fadeSeconds=3.2;
+    static constexpr double elfStarSeated=176.65,elfFarewell=elfStarSeated+30.;
     Route route;Playing now{},incoming{};bool fading=false;double phase=0,weather=0,elfBookmark=0;
     int settingSeconds=-1;uint32_t key,visit=0,elfPlot=0;bool bearPending=false,yetiPending=false;
     explicit JourneyClock(uint32_t seed):route(seed),key(seed){now=play(route.next());}
@@ -47,9 +47,9 @@ struct JourneyClock{
         return {c,time,0};
     }
     double hold()const{
+        if(now.card.story==Story::Elves)return now.holdAge+std::max(0.,elfFarewell-now.clock);
         if(settingSeconds>0)return settingSeconds;
         if(!settingSeconds)return 60+now.card.seed%61;
-        if(now.card.story==Story::Elves)return std::max(18.,184.-elfBookmark);
         switch(now.card.story){
         case Story::Quiet:return 19+now.card.seed%19;
         case Story::Peek:return 12;case Story::Sleigh:return 41;
@@ -65,7 +65,7 @@ struct JourneyClock{
     }
     void finish(){
         if(now.card.story==Story::Elves){
-            if(now.clock>=183.){elfBookmark=0;++elfPlot;}else elfBookmark=now.clock;
+            if(now.clock>=elfFarewell-1e-6){elfBookmark=0;++elfPlot;}else elfBookmark=now.clock;
         }
         now=incoming;now.holdAge=0;fading=false;phase=0;++visit;dispatchCalls();
     }
@@ -75,13 +75,16 @@ struct JourneyClock{
         const auto c=now.card;
         if(c.story==Story::Bears)bearPending=false;
         if(c.story==Story::Yeti)yetiPending=false;
-        bool woodland=c.plate==1||c.plate==2||c.plate==4||c.plate==16||c.plate==26||c.plate==29;
-        if(bearPending&&(woodland||c.plate==23)){
-            if(now.bearStart<0||now.clock-now.bearStart>29)now.bearStart=now.clock;
+        bool woodland=c.plate==2||c.plate==4||c.plate==26||c.plate==29;
+        auto cast=visits({c.story,c.plate,0,c.seed,{}}).cast;
+        if(cast==Guest::Cutter||cast==Guest::Sled)return;
+        if(bearPending&&c.story!=Story::Nativity&&(woodland||c.plate==23)&&
+           cast!=Guest::Nativity){
+            if(now.bearStart<0||now.clock-now.bearStart>=trailSeconds)now.bearStart=now.clock;
             bearPending=false;
         }
         if(yetiPending&&woodland){
-            if(now.yetiStart<0||now.clock-now.yetiStart>29)now.yetiStart=now.clock;
+            if(now.yetiStart<0||now.clock-now.yetiStart>=trailSeconds)now.yetiStart=now.clock;
             yetiPending=false;
         }
     }

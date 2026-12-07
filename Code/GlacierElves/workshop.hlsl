@@ -32,7 +32,8 @@ float4 forestPS(Hit i):SV_Target{
         n=bumped(n,i.world,i.uv,detail.Sample(linearClamp,i.uv).xyz*2-1);
         float cloth=dot(a.rgb,float3(.28,.58,.14));
         float coat=smoothstep(.58,.72,i.local.y);
-        base=lerp(base*float3(.53,.42,.35),who<.5?float3(.076,.26,.116)*(.18+3.6*cloth):
+        float3 trousers=(who<.5?float3(.63,.039,.034):float3(.025,.35,.095))*(.21+2.9*cloth);
+        base=lerp(trousers,who<.5?float3(.076,.26,.116)*(.18+3.6*cloth):
                        float3(.41,.069,.050)*(.2+4.1*cloth),coat*.93);
     }
     if(m==2)base=float3(.13,.066,.032);
@@ -71,6 +72,13 @@ float4 forestPS(Hit i):SV_Target{
 #ifdef WINTER_COMBINED
         float circuit=floor(i.local.y*4.)+.61*floor(i.local.x*3);
         glint=.77+.28*sin(viewport.x*.97+circuit*2)+.08*sin(viewport.x*3.03+circuit)+.34*pow(saturate(cos(viewport.x*1.43-circuit)),9);
+        float t=viewport.x-176.65;
+        if(t>=0){
+            float beat=sin(t*3.3-.85*circuit)+.43*sin(t*1.65+circuit*.47);
+            float pulse=smoothstep(-.32,.37,beat);
+            float3 jewel=lerp(float3(1.7,.067,.018),float3(.09,1.10,.28),step(.5,frac(circuit*.411)));
+            return float4(lerp(float3(1.45,.64,.19)*glint,jewel*(.14+1.32*pulse),smoothstep(0,1.75,t)),1);
+        }
 #endif
         return float4(lerp(float3(.16,.112,.038),float3(1.6,.82,.24)*glint,on),1);
     }
