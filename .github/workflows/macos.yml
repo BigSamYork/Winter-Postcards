@@ -26,6 +26,6 @@ jobs:
           xcodebuild -version
           xcrun --show-sdk-version
           xcrun clang++ -std=c++17 -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 macos/tests/clock.cpp -o "$RUNNER_TEMP/clock"
-          lipo -verify_arch x86_64 arm64 "$RUNNER_TEMP/clock"
+          lipo "$RUNNER_TEMP/clock" -verify_arch x86_64 arm64
           "$RUNNER_TEMP/clock"
           swift -e 'import Metal; print("Visible Metal devices:", MTLCopyAllDevices().map { $0.name })'
