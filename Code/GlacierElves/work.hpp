@@ -3,17 +3,36 @@
 
 namespace workshop {
 using namespace rink;
-constexpr float height=2.477f,radius=1.04f,rung=.222f,length=2.686454f,cycle=188.f;
-#ifdef WINTER_JOURNEY
+constexpr float height=2.64f,radius=1.04f,rung=.222f,cycle=248.f;
+inline const float length=std::hypot(height,radius);
 constexpr bool stagedWorkshop=true;
-#else
-constexpr bool stagedWorkshop=false;
-#endif
 constexpr V tree{2.11672f,0,-8.23171f};
 constexpr V hooks[]{
 #include "Build/anchors.inc"
 };
 constexpr float schedule[]={1,7,13,19,33,42,51,1.46f,7.46f,13.46f,19.46f,98,107,116,139};
+constexpr float visits[]{
+#include "Build/visits.inc"
+};
+struct Station {int visit;V glass,first,last;};
+constexpr Station stations[]{
+#include "Build/stations.inc"
+};
+constexpr float visitStart(int v){return visits[v]+6*v;}
+constexpr float showTime(float blocking){
+    float clock=blocking;
+    for(float stop:visits)if(blocking>=stop)clock+=6;
+    return clock;
+}
+constexpr float blockingTime(float clock){
+    float t=clock;
+    for(int v=0;v<10;v++){float d=clock-visitStart(v);if(d<=0)break;t-=d<6?d:6;}
+    return t;
+}
+inline int visitStation(float clock,int who){
+    for(int i=who*7;i<who*7+7;i++){float d=clock-visitStart(stations[i].visit);if(d>=0&&d<6)return i;}
+    return -1;
+}
 inline int worker(int i){return i<7?0:1;}
 inline float fade(float t,float a,float b){return ease((t-a)/(b-a));}
 inline V facing(float yaw){return {std::sin(yaw),0,std::cos(yaw)};}
@@ -26,7 +45,7 @@ struct Ladder {
 inline Ladder ladder(float t){
     float travel=fade(t,74,85),strike=fade(t,164,168);
     float lift=fade(t,70,74)*(1-fade(t,85,89))+strike;
-    float angle=mix(stagedWorkshop?-1.48f:-1.165f,.84f,travel);V r=facing(angle),w{r.z,0,-r.x};
+    float angle=mix(-1.48f,.43f,travel);V r=facing(angle),w{r.z,0,-r.x};
     float lean=mix(std::atan2(radius,height),.066f,lift);
     V up=r*(-std::sin(lean))+V{0,std::cos(lean),0};
     return {{{w,up,cross(w,up)},r*radius+V{2.75f*fade(t,168,179),.113f*lift,.045f*fade(t,168,179)}},r,w};
@@ -37,7 +56,7 @@ inline float climbing(float t,int who){
     return 2*fade(t,92,97.6f)+2*fade(t,103.2f,106.7f)+fade(t,112.2f,115.6f)-5*fade(t,121,132);
 #else
     return 2*fade(t,92,97.6f)+2*fade(t,103.2f,106.7f)+fade(t,112.2f,115.6f)-3*fade(t,121,125.3f)
-          +6*fade(t,130.7f,138.6f)-8*fade(t,144.5f,157.2f);
+          +7*fade(t,130.7f,138.6f)-9*fade(t,144.5f,157.2f);
 #endif
 }
 #ifdef WINTER_JOURNEY
@@ -53,6 +72,7 @@ inline Mark layout(float t,int who){
     auto low=[&](int i){
         V offset{s*.246f,0,.16f};
         if(stagedWorkshop&&!who&&!i)offset={-.13f,0,.33f};
+        if(!who&&i==3)offset={-.185f,0,.12f};
         V p=hooks[who*7+i]+offset;p.y=0;return Mark{p,bearing(offset*(-1))};
     };
     Mark m=low(0);for(int i=1;i<=3;i++)m=blendMark(m,low(i),fade(t,schedule[who*7+i]-1.8f,schedule[who*7+i]-.15f));
@@ -69,9 +89,18 @@ inline Mark layout(float t,int who){
     }
 #endif
     // Approach around the front of the lower boughs, not through the trunk.
-    Mark aisle{{who?.02f:-.82f,0,1.14f},bearing({-.9f,0,-.2f})};
-    m=blendMark(m,aisle,fade(t,23.8f,who?26.8f:25.5f));
-    m=blendMark(m,who?brace:climb,fade(t,who?26.8f:25.5f,who?29.9f:27.f));
+    if(who){
+        Mark front{{-.54f,0,1.09f},bearing(r)};
+        Mark outside{b+r*.64f+w*.51f,bearing(w*(-1))},rear{b+r*.64f-w*.50f,bearing(w*(-1))};
+        m=blendMark(m,front,fade(t,23.8f,26.f));
+        m=blendMark(m,outside,fade(t,26.f,28.4f));
+        m=blendMark(m,rear,fade(t,28.4f,30.9f));
+        m=blendMark(m,brace,fade(t,30.9f,32.6f));
+    }else{
+        Mark aisle{b+r*.36f+w*.55f,bearing(w*(-1))};
+        m=blendMark(m,aisle,fade(t,23.8f,25.7f));
+        m=blendMark(m,climb,fade(t,25.7f,27.f));
+    }
     m=blendMark(m,team,fade(t,66,69.f));
     m=blendMark(m,who?climb:brace,fade(t,89,91));
 #ifdef WINTER_JOURNEY
@@ -102,7 +131,7 @@ inline V groundStep(float t,int who,int foot){
 struct Elf {Pose pose;std::array<V,2> hands{},feet{},desired{},pouch{};int active=-1,hand=0;float reachError=0;};
 inline V transferGrip(const Ladder& l){return l.at(1.14f,.132f,.174f);}
 inline int starHand(int who){return who?1:0;}
-inline Elf elf(const Bind& j,float t,int who,V exchangePoint){
+inline Elf elf(const Bind& j,float t,int who,V exchangePoint,int station=-1,float beat=0){
     Elf e;auto m=layout(t,who);Ladder l=ladder(t);
     bool high=onLadder(t,who);float level=climbing(t,who);
     V foot[2];float outside=stagedWorkshop?.32f:.115f;
@@ -116,7 +145,7 @@ inline Elf elf(const Bind& j,float t,int who,V exchangePoint){
             if(stagedWorkshop)p.y+=.015f*ease(u);
             foot[k]=p;
         }
-        m.p=(foot[0]+foot[1])*.5f+l.radial*((stagedWorkshop?.074f:.028f)*ease(level));
+        m.p=(foot[0]+foot[1])*.5f+l.radial*(.074f*ease(level));
         m.angle=bearing(l.radial*(-1));m.p.y=0;
     }else for(int k=0;k<2;k++)foot[k]=groundStep(t,who,k);
     auto local=[&](V p){return ry(-m.angle)(p-m.p);};
@@ -125,30 +154,40 @@ inline Elf elf(const Bind& j,float t,int who,V exchangePoint){
     int working=-1;
     for(int i=0;i<elfJobs;i++)if(worker(i)==who&&t>=schedule[i]&&t<schedule[i]+4.45f)working=i;
     float crouch=0,reach=0;V target{};float dt=0;
-    if(working>=0){
+    if(station>=0){
+        working=station;dt=0;
+        const auto& spot=stations[station];
+        bool glass=station%7>=2&&beat<2.30f;
+        target=glass?spot.glass:mix(spot.first,spot.last,fade(beat,3.55f,4.72f));
+        reach=glass?fade(beat,.45f,1.33f)*(1-fade(beat,1.69f,2.25f)):
+                    fade(beat,2.48f,3.33f)*(1-fade(beat,5.09f,5.87f));
+        crouch=std::max(0.f,.93f-target.y)*.61f*reach;
+    }else if(working>=0){
         dt=t-schedule[working];target=hooks[working];
         reach=fade(dt,.63f,2.47f)*(1-fade(dt,3.18f,4.42f));
         crouch=std::max(0.f,.93f-target.y)*.61f*reach;
     }
     float carry=fade(t,67.5f,69.7f)*(1-fade(t,89.3f,90.9f))+fade(t,161.2f,163.7f);
-    float brace=(who?fade(t,28,30)*(1-fade(t,66,69)):fade(t,88.9f,91.6f)*(1-fade(t,dismount,dismount+3)));
+    float brace=(who?fade(t,31.2f,32.8f)*(1-fade(t,66,69)):fade(t,88.9f,91.6f)*(1-fade(t,dismount,dismount+3)));
     float fs=(foot[0].y+foot[1].y)*.5f;
-    float lean=.045f+.18f*reach+.13f*ease(level)+.10f*carry+.27f*crouch;
-    if(stagedWorkshop)lean+=(high?.31f*reach:0)+.16f*carry;
+    float support=std::max(carry,brace);
+    float lean=.045f+.18f*reach+.43f*ease(level)+.10f*support+.27f*crouch;
+    if(stagedWorkshop)lean+=(high?.31f*reach:0)+.16f*support;
     V hip=(j[3]+j[9])*.5f;
-    float shift=stagedWorkshop?.045f*carry:0;
+    float shift=stagedWorkshop?.045f*support:0;
     V pelvis={0,hip.y-j[17].y+fs-.041f-crouch-shift+breath,(high?.007f:-.016f)+shift};
     for(int k=0;k<2;k++){int f=3+k*6;V ankle=local(foot[k])-(j[17+k]-j[f+2]);
         V d=j[f]-hip;float span=(len(j[f+1]-j[f])+len(j[f+2]-j[f+1]))*.997f;
         float x=d.x-ankle.x,z=d.z+pelvis.z-ankle.z;
         pelvis.y=std::min(pelvis.y,ankle.y-d.y+std::sqrt(std::max(.00001f,span*span-x*x-z*z)));}
     auto& bones=e.pose.bones;
-    bones[0]=attach(hip,pelvis,rx(lean*.27f));
+    bones[0]=attach(hip,pelvis,rx(lean*.27f+.48f*ease(level)*(1-.4f*reach)));
     bones[1]=attach(j[1],bones[0](j[1]),rx(lean));
     V neck=j[2]+V{0,-.037f,0};float look=.06f,turn=.08f*std::sin(t*.49f+who);
     if(high||brace>.1f)look=-.28f*std::max(ease(level),brace);
     if(working>=0){V eye=bones[1](neck)+V{0,.046f,0},d=local(target)-eye;
-        look=mix(look,mix(.32f,std::clamp(-std::atan2(d.y,std::hypot(d.x,d.z)),-.67f,.58f),reach),fade(dt,0,.42f)*(1-fade(dt,3.53f,4.45f)));
+        look=mix(look,mix(.32f,std::clamp(-std::atan2(d.y,std::hypot(d.x,d.z)),-.67f,.58f),reach),
+                 station>=0?fade(beat,0,.39f)*(1-fade(beat,5.35f,6.f)):fade(dt,0,.42f)*(1-fade(dt,3.53f,4.45f)));
         turn+=reach*std::clamp(bearing(d),-.62f,.62f);}
     else look-=.53f*fade(t,156.8f,158.7f)*(1-fade(t,161.6f,164));
     bones[2]=attach(neck,bones[1](neck),ry(turn)*rx(look));
@@ -171,7 +210,8 @@ inline Elf elf(const Bind& j,float t,int who,V exchangePoint){
         solve(id,bones[0](j[id]),local(foot[k])-(j[17+k]-j[id+2]),{.06f*s,0,1},false,k);
     }
     // Choose the hand on the target side in the worker's own coordinates.
-    int hand=working==14?starHand(1):working<0?0:int(local(target).x<0);
+    int hand=working==14?starHand(1):working<0?0:int(local(station>=0?stations[station].last:target).x<0);
+    if(station>=11)hand=0;
     for(int k=0;k<2;k++){
         int id=6+k*6;float s=k?-1.f:1.f;
         V shoulder=bones[1](j[id]);
@@ -180,9 +220,9 @@ inline Elf elf(const Bind& j,float t,int who,V exchangePoint){
         e.pouch[k]=global(pouch);
         if(high){
             float n=std::floor(level),f=ease(2*(level-n)-(1-k));
-            float hh=rung*(n+f+(k?4:3));
+            float hh=rung*std::min(n+f+4,12.f);
             float load=who?fade(t,91,92)*(1-fade(t,dismount-.8f,dismount)):fade(t,27,28)*(1-fade(t,65.3f,66));
-            end=mix(end,local(l.at(std::min(hh,length-.07f),k?.116f:-.116f,.018f+.033f*std::sin(f*pi))),load);
+            end=mix(end,local(l.at(hh,k?.116f:-.116f,.018f+.033f*std::sin(f*pi))),load);
         }
         if(brace>0||carry>0){
             float side=who?-1.f:1.f;
@@ -201,7 +241,9 @@ inline Elf elf(const Bind& j,float t,int who,V exchangePoint){
             }
         }
         if(working>=0&&k==hand){
-            V rest=working==14?end:mix(end,pouch,fade(dt,0,.40f)*(1-fade(dt,3.6f,4.43f)));
+            float take=station>=0?fade(beat,station%7>=2?0.f:2.f,station%7>=2?.40f:2.40f)*(1-fade(beat,5.35f,5.95f)):
+                                       fade(dt,0,.40f)*(1-fade(dt,3.6f,4.43f));
+            V rest=working==14?end:mix(end,pouch,take);
             end=mix(rest,local(target),reach);end.y+=.047f*std::sin(pi*reach);
         }
         solve(id,shoulder,end,{s*.66f,-.83f,-.34f},true,k);
@@ -210,10 +252,19 @@ inline Elf elf(const Bind& j,float t,int who,V exchangePoint){
     for(int k=15;k<17;k++){auto& parent=bones[k==15?1:15];bones[k]=attach(j[k],parent(j[k]),parent.r*rx(.10f+.07f*std::sin(2.4f*t+k)));}
     return e;
 }
-inline std::array<Pose,3> poses(const std::array<Bind,2>& cast,float t,std::array<Elf,2>& workers){
+inline Frame garland(V a,V b,const Station& s,float fullness){
+    V d=s.last-s.first;V outward=unit(cross(d,{0,1,0}));
+    if(dot(outward,s.first)<0)outward=outward*(-1);
+    return {{(b-a)*(1/len(d)),V{0,fullness,0},outward*fullness},a};
+}
+inline std::array<Pose,3> poses(const std::array<Bind,2>& cast,float clock,std::array<Elf,2>& workers){
     std::array<Pose,3> result{};
+    float t=blockingTime(clock);
     V exchange=transferGrip(ladder(t));
-    for(int i=0;i<2;i++)workers[i]=elf(cast[i],t,i,exchange);
+    for(int i=0;i<2;i++){
+        int s=visitStation(clock,i);float beat=s<0?0:clock-visitStart(stations[s].visit);
+        workers[i]=elf(cast[i],t,i,exchange,s,beat);
+    }
     if(elfJobs==15&&t>=125&&t<130.7f){
         // Solve the common socket inside BOTH arm-reach volumes; the two
         // mittens hold different points on the same five-centimetre sleeve.
@@ -231,7 +282,24 @@ inline std::array<Pose,3> poses(const std::array<Bind,2>& cast,float t,std::arra
     for(int i=0;i<2;i++)result[i]=workers[i].pose;
     auto& props=result[2];props.world=tree;props.bones[1]=ladder(t).pose;
     for(int i=0;i<15;i++){
+        if(i==14&&elfJobs==14){props.bones[16].offset.y=-30;continue;}
         auto& e=workers[worker(i)];float dt=t-schedule[i];V p=hooks[i];
+        if(i<14){
+            auto& s=stations[i];float beat=clock-visitStart(s.visit);
+            if(beat>=0&&beat<6){
+                V palm=e.hands[e.hand];
+                if(beat<2.42f){
+                    float emerge=fade(beat,.42f,.67f);
+                    props.bones[2+i]={{{emerge,0,0},{0,emerge,0},{0,0,emerge}},palm};
+                }
+                else {
+                    float clip=fade(beat,3.33f,3.55f),unroll=fade(beat,3.55f,4.72f);
+                    V a=mix(palm-(s.last-s.first)*.065f,s.first,clip);
+                    props.bones[2+i]=garland(a,palm,s,mix(.38f,1.f,unroll));
+                }
+                continue;
+            }
+        }
         if(dt<.38f)p.y=-30;
         else if(dt<2.73f)p=e.hands[e.hand];
         float age=std::max(0.f,dt-2.73f);

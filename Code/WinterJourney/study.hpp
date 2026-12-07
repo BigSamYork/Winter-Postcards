@@ -29,10 +29,10 @@ inline void checkShow(const std::filesystem::path& dir){
     auto resumed=book.play({Story::Elves,22,399});check(resumed.card.seed==first.card.seed&&resumed.clock==77.8,"Orchard plot/ornaments did not resume");
     for(int hold:{-1,0,10,90}){
         JourneyClock finale(7);finale.settingSeconds=hold;finale.now=finale.play({Story::Elves,22,19});
-        finale.tick(206.60);check(!finale.fading,"Left Glacier before thirty seconds of finished lights");
+        finale.tick(JourneyClock::elfFarewell-.05);check(!finale.fading,"Left Glacier before thirty seconds of finished lights");
         finale.tick(.10);check(finale.fading&&std::abs(finale.phase-.05)<.00001,"Missed Glacier farewell");
     }
-    book.now=resumed;book.now.clock=207.;book.cut();auto fresh=book.play({Story::Elves,22,933});check(fresh.card.seed!=first.card.seed&&fresh.clock==0,"Finished orchard did not renew");
+    book.now=resumed;book.now.clock=JourneyClock::elfFarewell+1.;book.cut();auto fresh=book.play({Story::Elves,22,933});check(fresh.card.seed!=first.card.seed&&fresh.clock==0,"Finished orchard did not renew");
     Journey game(nullptr,1280,600);game.init(2033);game.backgroundLife=false;
     log<<"GPU: "<<fs::path(game.gpu).u8string()<<", "<<game.samples<<"x geometry MSAA\n"<<std::flush;
     for(int i:sets)check(bool(game.plates.at(i).color),"Automatic route references a missing photo");
@@ -55,7 +55,7 @@ inline void checkShow(const std::filesystem::path& dir){
     }
     struct Demo{Story story;int photo;double t;};std::vector<Demo> demos{
         {Story::Bears,23,19.09},{Story::Deer,4,13},{Story::Snowballs,29,2.71},{Story::Yeti,29,12},
-        {Story::Santa,11,25.4},{Story::Sleigh,5,23.1},{Story::Express,24,1.7},{Story::Market,25,12.46},
+        {Story::Santa,11,4.97},{Story::Sleigh,5,23.1},{Story::Express,24,1.7},{Story::Market,25,19.46},
         {Story::Wreath,28,8.96},{Story::Cutter,26,.48},{Story::Sled,26,12},{Story::Nativity,4,6},
         {Story::Snowman,4,4.3},{Story::Owl,14,12},{Story::Lantern,11,13},{Story::Peek,21,4.7},
         {Story::Gifts,11,7.8},{Story::Rink,13,15},{Story::Elves,22,128.2},{Story::Quiet,19,15},{Story::Pond,30,8.3},{Story::Village,31,12.85}}; 
@@ -78,15 +78,15 @@ inline void checkShow(const std::filesystem::path& dir){
         }
     }
     for(unsigned seed=0;seed<12;seed++){
-        Playing visit{{Story::Elves,22,seed},177.,0};game.postcard(visit,20);
+        Playing visit{{Story::Elves,22,seed},workshop::showTime(177),0};game.postcard(visit,20);
         check(game.actorsHere.size()==2,"Workshop omitted the Yeti or its crown");
         int stars=0;for(auto& d:game.actorsHere)if(d.group==Group::Wildlife&&d.model==fauna::CrownStar){
             ++stars;check(len(d.pose.world-fauna::crownSocket)<.0001f,"The star did not remain seated");}
         check(stars==1&&workshop::elfJobs==14,"Duplicate crown placement");
     }
-    Playing star{{Story::Elves,22,19},176.64,0};game.postcard(star,128);
+    Playing star{{Story::Elves,22,19},workshop::showTime(176.64f),0};game.postcard(star,128);
     game.ctx->CopyResource(game.final.tex.Get(),game.atmospheric.tex.Get());game.bmp(dir/"yeti-crown.bmp");
-    star.clock=189;game.postcard(star,128);check(game.actorsHere.size()==1,"Duplicate visitor remained at the finished tree");
+    star.clock=workshop::showTime(189);game.postcard(star,128);check(game.actorsHere.size()==1,"Duplicate visitor remained at the finished tree");
     for(auto slot:{14,17,2,22,6,8,9,15}){
         Playing night{{Story::Quiet,slot,43},9,0};game.postcard(night,128);
         game.ctx->CopyResource(game.final.tex.Get(),game.atmospheric.tex.Get());game.bmp(dir/("northern-"+std::to_string(slot)+".bmp"));
@@ -116,7 +116,7 @@ inline void checkShow(const std::filesystem::path& dir){
             else game.ctx->CopyResource(game.final.tex.Get(),game.scene.tex.Get());
             game.bmp(dir/("trees-"+std::to_string(plate)+"-"+label+".bmp"));
         };
-        double best=plate==29?2.03:3.;
+        double best=plate==29?2.03:4.;
         Playing p{{kind,plate,23},best,0};game.postcard(p,128);
         saveLayer("combined");game.drawTrees=false;saveLayer("animals");game.drawTrees=true;game.actorsHere.clear();saveLayer("fir");
         log<<"Woodland "<<plate<<" overlap study t="<<best<<"\n";
@@ -156,6 +156,22 @@ inline void checkShow(const std::filesystem::path& dir){
     // Show the same live transition as the player, without a camera move,
     // black frame or artificial slowdown inside the performance.
     auto capture=[&](const Playing& p,const std::string& tag){game.postcard(p,128);game.ctx->CopyResource(game.final.tex.Get(),game.atmospheric.tex.Get());game.bmp(dir/(tag+".bmp"));};
+    unsigned fireSeed=0;while(visits({Story::Elves,22,0,fireSeed,lensFor(22)}).fire.z<=0)++fireSeed;
+    for(int k=0;k<2;k++){
+        Playing p{{Story::Elves,22,fireSeed},20.+.43*k,0};
+        game.backgroundLife=false;capture(p,"glacier-no-hearth-"+std::to_string(k));
+        game.backgroundLife=true;capture(p,"glacier-hearth-"+std::to_string(k));
+    }
+    double forestStart=arrivalStart(43);
+    for(int k=0;k<3;k++){
+        Playing p{{Story::Deer,4,43},forestStart+std::array<double,3>{10.7,24.8,44.}[k],0};
+        capture(p,"cathedral-stars-"+std::to_string(k));
+        int stars=0;for(auto& obj:game.actorsHere)stars+=obj.group==Group::Wildlife&&obj.model==fauna::CrownStar;
+        check(stars==2,"Yeti lost a star during or after the two-tree visit");
+        if(k==2)for(auto& obj:game.actorsHere)check(obj.group!=Group::Wildlife||obj.model!=fauna::Walker,"Yeti did not leave the decorated trees");
+    }
+    capture({{Story::Quiet,3,10},2.66,0},"lodge-snowballs");
+    game.backgroundLife=false;
     for(int moment:{0,7,14}){
         Playing p{{Story::Snowman,4,4},double(moment),0};capture(p,"smile-"+std::to_string(moment));
         auto it=std::find_if(game.actorsHere.begin(),game.actorsHere.end(),[](auto& d){return d.group==Group::Cast&&d.model==14;});
@@ -170,10 +186,10 @@ inline void checkShow(const std::filesystem::path& dir){
         }
     }
     for(unsigned seed:{0u,2u}){
-        for(double t:{0.,6.,13.4,18.,24.,32.,41.,51.})
+        for(double t:{0.,6.,13.4,20.2,24.,32.,41.,51.})
             capture({{Story::Market,25,seed},t,0},"buyers-"+std::to_string(seed)+"-"+std::to_string(int(t*10)));
     }
-    for(int k=0;k<8;k++)capture({{Story::Elves,22,43},191.+k*.33,0},"festival-"+std::to_string(k));
+    for(int k=0;k<8;k++)capture({{Story::Elves,22,43},workshop::showTime(191)+k*.33,0},"festival-"+std::to_string(k));
     std::set<int> signs;
     for(unsigned seed=0;seed<4096&&signs.size()<12;seed++){
         int index=int(shuffleKey(seed^0xc39d5a17u)%12);
@@ -281,14 +297,13 @@ inline void checkShow(const std::filesystem::path& dir){
     for(int centis:{214,590,876})capture({{Story::Nativity,4,43},centis/100.,0},"lamb-"+std::to_string(centis));
     game.backgroundLife=true;
     const std::array<Demo,13> cuts{{
-        {Story::Quiet,2,19.},{Story::Pond,30,8.3},{Story::Snowballs,29,21.},{Story::Snowman,4,20.},
-        {Story::Gifts,11,14.},{Story::Market,25,12.},{Story::Elves,22,191.},{Story::Wreath,28,9.},
-        {Story::Express,24,2.02},{Story::Quiet,21,5.1},{Story::Quiet,20,7.7},{Story::Rink,13,4.3},
-        {Story::Rink,13,15.46}}};
+        {Story::Gifts,11,23.},{Story::Market,25,20.2},{Story::Quiet,3,2.66},{Story::Snowballs,29,70.15},
+        {Story::Bears,23,19.09},{Story::Deer,4,forestStart+10.7},{Story::Deer,4,forestStart+24.8},{Story::Wreath,28,8.96},
+        {Story::Village,31,12.85},{Story::Nativity,4,5.9},{Story::Elves,22,workshop::visitStart(5)+2.5},{Story::Elves,22,workshop::showTime(176.5f)},
+        {Story::Quiet,21,5.1}}};
     for(int n=0;n<36*int(cuts.size());n++){
         int k=n/36;int j=n%36;auto shot=cuts[k];
-        auto shotSeed=[&](Demo d){return d.story==Story::Rink?0u:d.photo==2?example(Story::Quiet,2,Guest::Bears,false,false):
-            d.photo==29?example(Story::Snowballs,29,Guest::Deer,false,false):d.photo==4?example(Story::Snowman,4,Guest::Bears,false,false):d.photo==21?roofSeed:43u;};
+        auto shotSeed=[&](Demo d){return d.photo==3?10u:d.photo==23?23u:d.photo==22?fireSeed:d.photo==21?roofSeed:43u;};
         game.clock.now={{shot.story,shot.photo,shotSeed(shot)},shot.t-1.1+j/12.,0};
         game.clock.fading=j>=29&&k+1<int(cuts.size());
         if(game.clock.fading){

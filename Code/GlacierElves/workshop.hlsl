@@ -22,6 +22,14 @@ float3 skyColor(float3 v){
 float4 forestPS(Hit i):SV_Target{
     int m=(int)drawInfo.x;float who=drawInfo.y;
     float4 a=tex.Sample(linearClamp,i.uv);
+    // Both endpoints of an interval are authored into each complete
+    // piece. The moving and committed skins exchange at exactly one
+    // instant on every pass (including shadows and the cameo camera).
+    if(who==2 && i.uv.y>1.5 && (m==23||m==24||m==25||m==54||(m>=30&&m<44)||(m>=56&&m<70))){
+        if(viewport.x<i.uv.x||viewport.x>=i.uv.y)discard;
+        if(viewport.w==100&&(m==24||m==54))discard;
+        if(viewport.w==101&&m>=56&&m<70)discard;
+    }
     if(m==4||m==3||m==21)clip(a.a-(m==21?.235:.34));
     if(drawInfo.z==2)return float4(saturate(i.world.y*.46),0,0,1);
     float3 n=normalize(i.n),v=normalize(float3(0,2.25,0)-i.world);
@@ -54,7 +62,7 @@ float4 forestPS(Hit i):SV_Target{
         base=(m==20?float3(.105,.058,.029):float3(.42,.226,.088))*(.62+.42*grain);
     }
     if(m==21||m==22){
-        float distance=length(i.local.xz)/max(.10,.84*pow(saturate(1-(i.local.y-.18)/2.30),.82));
+        float distance=length(i.local.xz)/max(.10,.84*pow(saturate(1-(i.local.y-.18)/2.46),.82));
         cavity=.43+.48*saturate(distance);
         if(m==21){
             float whorl=sin(i.local.y*65+8*i.local.x+2*sin(12*i.local.z));
@@ -64,15 +72,13 @@ float4 forestPS(Hit i):SV_Target{
         else base=float3(.67,.73,.77);
     }
     if(m==23)base=float3(.027,.046,.032);
+    if(m==54)base=float3(.19,.12,.050);
     if(m==24){
-        float localAngle=atan2(i.local.x,i.local.z);
-        float low=smoothstep(8,24,viewport.x);
-        float on=i.local.y<1.08?low:localAngle<0?smoothstep(44,54,viewport.x):smoothstep(110,119,viewport.x);
         float glint=.92+.08*sin(viewport.x*2.5+i.local.y*8);
 #ifdef WINTER_COMBINED
         float circuit=floor(i.local.y*4.)+.61*floor(i.local.x*3);
         glint=.77+.28*sin(viewport.x*.97+circuit*2)+.08*sin(viewport.x*3.03+circuit)+.34*pow(saturate(cos(viewport.x*1.43-circuit)),9);
-        float t=viewport.x-176.65;
+        float t=viewport.x-236.65;
         if(t>=0){
             float beat=sin(t*3.3-.85*circuit)+.43*sin(t*1.65+circuit*.47);
             float pulse=smoothstep(-.32,.37,beat);
@@ -80,10 +86,12 @@ float4 forestPS(Hit i):SV_Target{
             return float4(lerp(float3(1.45,.64,.19)*glint,jewel*(.14+1.32*pulse),smoothstep(0,1.75,t)),1);
         }
 #endif
-        return float4(lerp(float3(.16,.112,.038),float3(1.6,.82,.24)*glint,on),1);
+        float warm=.67+.33*sin(i.local.y*22+i.local.x*27+i.uv.x);
+        return float4(lerp(float3(1.5,.51,.10),float3(1.65,1.05,.44),warm)*glint,1);
     }
-    if(m>=30&&m<44){
-        uint choice=((uint)(m-30)+(uint)viewport.y)&3u;
+    bool extra=m>=56&&m<70;
+    if((m>=30&&m<44)||extra){
+        uint choice=((uint)(extra?m-54:m-30)+(uint)viewport.y)&3u;
         base=choice==0?float3(.48,.027,.037):choice==1?float3(.57,.31,.07):choice==2?float3(.064,.31,.27):float3(.44,.52,.58);
         if((m==31||m==36||m==40)&&abs(i.local.y+.09+.005*sin(atan2(i.local.x,i.local.z)*6))<.0032)
             base=lerp(base,float3(.63,.39,.13),.76);
@@ -93,7 +101,7 @@ float4 forestPS(Hit i):SV_Target{
     float3 lit=base*cavity*(amb+float3(1.22,.84,.50)*lambert);
     if(m==0)lit=base*(amb*.92+float3(1.12,.74,.52)*lambert);
     float fres=pow(1-saturate(dot(n,v)),3);
-    if((m>=30&&m<=44)||m==15||m==25){
+    if((m>=30&&m<=44)||extra||m==15||m==25){
         float3 reflection=skyColor(reflect(-v,n));
         lit=lit*.53+reflection*(.38+.34*fres)*lerp(base,1,.42)+float3(1,.81,.49)*pow(saturate(dot(n,halfV)),58)*1.6;
         if(m==44)lit+=base*.16;
@@ -104,7 +112,7 @@ float4 forestPS(Hit i):SV_Target{
 #ifdef WINTER_COMBINED
     // Cool moonlight balanced against installed tree lamps, not the old
     // afternoon sun. Keep enough sky fill for faces and ladder contact.
-    float lamps=smoothstep(8,70,viewport.x);
+    float lamps=smoothstep(5.9,82,viewport.x);
     float range=length(i.world.xz-float2(2.11672,-8.23171));
     lit=lit*float3(.32,.39,.54)+base*float3(.40,.20,.061)*lamps*exp(-range*1.48);
     if(m==44)lit+=base*float3(.32,.22,.08);
@@ -132,7 +140,7 @@ float4 forestComposite(Quad i):SV_Target{
     float3 color=bg*(1-people.a)+people.rgb;
     float dissolve=1;
 #ifndef WINTER_COMBINED
-    dissolve=smoothstep(0,1.1,viewport.x)*(1-smoothstep(186.3,188,viewport.x));
+    dissolve=smoothstep(0,1.1,viewport.x)*(1-smoothstep(246.3,248,viewport.x));
 #endif
     return float4(color*dissolve,1);
 }

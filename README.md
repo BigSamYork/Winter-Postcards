@@ -2,7 +2,7 @@
 
 Winter Postcards is a silent, offline holiday show and Windows screensaver. A family of polar bears plays on the ice, skaters circle a forest pond, and Santa crosses a canyon above a moving river. The player shuffles 30 photographic settings and keeps the animation moving through scene changes.
 
-**[Download Winter Postcards 1.4.1 for Windows x64](https://github.com/BigSamYork/Winter-Postcards/releases/tag/v1.4.1)**. Extract the ZIP, then double-click `WinterPostcards.exe`. To install the idle screensaver instead, right-click `WinterPostcards.scr` and select **Install**. No internet connection or speakers are needed for playback. Requires Windows 10/11 x64 and a Direct3D 11 feature-level 11.0 hardware driver.
+**[Download Winter Postcards 1.4.2 for Windows x64](https://github.com/BigSamYork/Winter-Postcards/releases/tag/v1.4.2)**. Extract the ZIP, then double-click `WinterPostcards.exe`. To install the idle screensaver instead, right-click `WinterPostcards.scr` and select **Install**. No internet connection or speakers are needed for playback. Requires Windows 10/11 x64 and a Direct3D 11 feature-level 11.0 hardware driver.
 
 | Key | Action |
 |---|---|
@@ -17,11 +17,13 @@ Winter Postcards is a silent, offline holiday show and Windows screensaver. A fa
 
 Use `/w` to open a window or `/garage` to start the full-screen projector layout. The release includes the full user manual, a 39-second preview, and before-and-after motion studies. Scenes can recur; the player does not shut down at four hours.
 
-In 1.4.1, the named-town storefront has a one-in-four chance of a snowy owl flying in, circling and leaving. Trail visitors walk through at full opacity; polar bears stay out of the Nativity. Watch for seeded icicles, the snowman's coal smile, rippling shoreline reflections, and new arrivals at the wreath door and market. At Glacier the automatic fade waits for the finished tree's 30-second light show; manual next-scene keys still work.
+In 1.4.2 the Banff pedestrians and Candle & Clove shoppers stay on the street and turn at the foreground junction. The snowy owl climbs while flapping and descends while gliding. At Lantern Court, the door-height snowball players can run, duck, fall and get back up; their boots leave tracks. The mother bear wears a Santa hat and her cubs have different Christmas sweaters. The Yeti places a star on each Cathedral fir and leaves them there. At Glacier, the elves install 24 ornaments and 14 strands of nine lights on the taller tree. A campfire sometimes burns on the left, and the automatic fade waits for the finished tree's 30-second light show.
+
+In Lantern Village and the Banff parcel scene, Claudia keeps her gold star clip and wears a Christmas-red streak on the opposite side of her bob. Her AI sweater is paired with black leggings, a black skirt over leggings, or black snow pants, chosen once per visit.
 
 ## Build the player
 
-This repository contains the C++17 player, HLSL shaders, animation rigs, and native scene checks. Original photography, raw art projects, and large runtime packs are not stored in Git. To rebuild with the same art, restore the packed resources locally from the **official 1.4.1 EXE**. The restore tool checks its SHA-256 and reads it as data; it does not run the downloaded program.
+This repository contains the C++17 player, HLSL shaders, animation rigs, and native scene checks. Original photography, raw art projects, and large runtime packs are not stored in Git. To rebuild with the same art, restore the packed resources locally from the **official 1.4.2 EXE**. The restore tool checks its SHA-256 and reads it as data; it does not run the downloaded program.
 
 On Windows x64, install Visual Studio C++ Build Tools (MSVC x64), a Windows SDK with `fxc.exe` and `rc.exe`, and Python 3 for the restore step. From the repository root:
 

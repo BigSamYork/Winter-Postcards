@@ -74,3 +74,10 @@ coachwork, equine geometry/harness, carriage, toboggan, stage fixtures, market
 goods, fir wreath, procedural albedo and normal maps, seasonal sign designs,
 smoke texture, staging and poses. Signs are original fictional names in raster
 lettering rendered locally with Georgia; no font files are redistributed.
+
+1.4.2 wardrobe: TrailHanger (35), not the railway DriverActor (27), wears
+the bespoke bright-red trail shell. Its insulated black overtrousers follow
+the connected trousers island of the credited CC0 cast and add transferred
+leg weights, room over knees/boots, a lowered hem, folds, knee reinforcement,
+ankle scuff guards and original ripstop fabric. No third-party clothing
+texture, logo, animation, or new person was imported.

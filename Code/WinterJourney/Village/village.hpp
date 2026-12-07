@@ -1,5 +1,6 @@
 #pragma once
 #include "../show_types.hpp"
+#include "../Street/avenue.hpp"
 #include "Build/models.inc"
 
 namespace winter::village_pose {
@@ -195,9 +196,9 @@ inline void train(const Scene& s,std::vector<Draw>& o){
 }
 #include "fair_visit.hpp"
 inline void marketScene(const Scene& s,std::vector<Draw>& o){
-    V c=s.cam.ground(693,558);
+    V c=s.cam.ground(693,478);
     solid(o,Stall,c);
-    V mill=s.cam.ground(488,536);solid(o,QuernHouse,mill);
+    V mill=s.cam.ground(488,456);solid(o,QuernHouse,mill);
     double rotor=s.time*.84+.28*std::sin(s.time*.32)+.17*(s.seed%7);
     turn(o,Sails,mill+V{0,1.88f,.63f},rz(float(std::fmod(rotor,2*pi))));
     turn(o,Millstone,mill+V{0,.53f,.68f},ry(float(std::fmod(-2.5*rotor,2*pi))));

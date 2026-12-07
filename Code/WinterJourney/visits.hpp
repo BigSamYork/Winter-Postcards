@@ -14,7 +14,13 @@ inline Visits visits(const Scene& s){
         v.owl=(shuffleKey(s.seed^0x83ed2781u)&3u)==0;
         return v;
     }
-    if(s.story==Story::Elves||s.story==Story::Rink||s.story==Story::Sleigh||s.story==Story::Peek)return v;
+    if(s.story==Story::Elves){
+        auto roll=shuffleKey(s.seed^0xb4f30621u);
+        if(s.plate==22&&roll%8<3)v.fire={(roll&256)?158.f:217.f,560,.43f};
+        return v;
+    }
+    if(s.plate==4&&s.story==Story::Deer){v.cast=Guest::Yeti;return v;}
+    if(s.story==Story::Rink||s.story==Story::Sleigh||s.story==Story::Peek)return v;
     auto ticket=shuffleKey(s.seed^0x379df781u);auto place=shuffleKey(s.seed^0x79e23b5du);
     if((place%100)<38){
         bool left=(place&256)!=0;

@@ -4,11 +4,13 @@
 #include "../GlacierElves/glacier.hpp"
 #include "Cast/cast.hpp"
 #include "Wildlife/wildlife.hpp"
+#include "Wildlife/polar_wardrobe.hpp"
 #include "Wildlife/photo_trees.hpp"
 #include "NorthVillage/village31.hpp"
 #include "Village/village.hpp"
 #include "Tracks/tracks.hpp"
 #include "Tracks/yeti.hpp"
+#include "Tracks/snowball.hpp"
 
 namespace winter {
 inline Camera lensFor(int plate){
@@ -17,7 +19,7 @@ inline Camera lensFor(int plate){
     case 11:return {344,960,2.03f};
     case 23:return {243,1000,2.0f};
     case 24:return {211,900,3.80f};
-    case 25:return {435,990,1.60f};
+    case 25:return {355,990,1.60f};
     case 26:return {235,960,2.27f};
     case 28:return {153,930,1.56f};
     case 29:return {245,1030,1.96f};
@@ -37,6 +39,7 @@ struct Journey:workshop::Glacier{
     ComPtr<ID3D11BlendState> alphaBlend;ComPtr<ID3D11DepthStencilState> depthRead;
     Library photoTreeLibrary;std::vector<PhotoTree> forest;bool drawTrees=true,backgroundLife=true;
     snow_tracks::Maps snow; snow_tracks::YetiBuffer yetiSnow;
+    snow_tracks::SnowballBuffer kidSnow;
     ComPtr<ID3D11ShaderResourceView> sweater,hearth,townSign,riverField,streetDepth;
     ComPtr<ID3D11PixelShader> workshopDay;
     std::vector<const Draw*> translucent;
@@ -57,6 +60,7 @@ struct Journey:workshop::Glacier{
         Blob street(154);streetDepth=texture(street.data,UINT(street.size),false,false);
         ps(151,workshopDay);
         Blob snowData(147);snow.load(device.Get(),snowData.data,snowData.size);yetiSnow.create(device.Get());
+        kidSnow.create(device.Get());
         Blob knit(148);sweater=texture(knit.data,UINT(knit.size),true,false);
         for(int k=0;k<3;k++)loadLibrary(131+k,false,libraries[k].models,libraries[k].maps);
         Blob b(140);if(std::memcmp(b.take(8),"PLATES02",8))throw std::runtime_error("Invalid photographic library");
@@ -91,7 +95,7 @@ struct Journey:workshop::Glacier{
             auto& p=clock.now;
             Scene s{p.card.story,p.card.plate,p.clock,p.card.seed,lensFor(p.card.plate)};
             auto scheduled=visits(s).cast;float elapsed=arrivalClock(s);
-            if(!clock.fading&&(key=='B'?p.bearStart:p.yetiStart)<0&&elapsed>=0&&elapsed<trailSeconds&&
+            if(!clock.fading&&(key=='B'?p.bearStart:p.yetiStart)<0&&elapsed>=0&&(elapsed<trailSeconds||(key=='Y'&&s.plate==4))&&
                scheduled==(key=='B'?Guest::Bears:Guest::Yeti)){
                 cueLabel=key=='B'?L"Polar bears on the trail":L"Yeti on the trail";
                 labelUntil=clock.weather+3;return true;
@@ -160,6 +164,7 @@ struct Journey:workshop::Glacier{
         town::backgroundSnowballs(s,actorsHere);
         if(s.story==Story::Pond)town::pond(s,actorsHere);
         if(s.story==Story::Village)village31::perform(s,actorsHere);
+        town::dressClaudia(s.seed,actorsHere);
     }
     void extras(const Scene& s,Visits v){
         Scene g=s;float t=arrivalClock(s);
@@ -176,11 +181,11 @@ struct Journey:workshop::Glacier{
         V mark=stageMark(s.plate,v.cast),dest=s.cam.ground(mark.x,mark.y),origin{};
         if(v.cast==Guest::Elves){
             auto& models=treeCast?actors:parked;
-            float workTime=std::min(161.f,float(s.time)+float(s.seed%15));
+            float workTime=std::min(workshop::showTime(161.f),float(s.time)+float(s.seed%15));
             std::array<workshop::Elf,2> crew;auto poses=workshop::poses({models[0].bind,models[1].bind},workTime,crew);
             poses[2].bones[16].offset.y=-30;origin=workshop::tree;
             for(unsigned i=0;i<3;i++){Draw d;d.group=Group::Workshop;d.model=i;d.pose=poses[i];actorsHere.push_back(d);}
-            params.viewport[0]=workTime;params.viewport[1]=float(s.seed%4);
+            params.viewport[0]=workTime;params.viewport[1]=float(s.seed%4);params.viewport[3]=0;
         }else{
             g.story=Story::Nativity;g.cam=lensFor(4);g.time=s.time;origin=g.cam.ground(879,542);town::nativity(g,actorsHere);
         }
@@ -193,7 +198,7 @@ struct Journey:workshop::Glacier{
             ctx->PSSetShader(meshPS.Get(),nullptr,0);return;
         }
         params.viewport[2]=float(d.group==Group::Wildlife&&d.model==fauna::Snowy);
-        auto& lib=libraries.at(int(d.group));figure(lib.models.at(d.model),lib.maps,d.pose,int(d.model),mode,d.scale,sat(d.opacity));
+        auto& lib=libraries.at(int(d.group));figure(lib.models.at(fauna::wardrobeModel(d,actorsHere)),lib.maps,d.pose,int(d.model),mode,d.scale,sat(d.opacity));
         params.viewport[2]=0;
     }
     void drawList(int mode){
@@ -216,26 +221,27 @@ struct Journey:workshop::Glacier{
         Scene s{c.story,c.plate,playing.clock,c.seed,lensFor(c.plate)};
         auto& plate=plates.at(c.plate);if(!plate.color)throw std::runtime_error("Missing photographic setting "+std::to_string(c.plate));
         sceneLighting(s,evening);
-        snow.bind(ctx.Get());forest.clear();
+        snow.bind(ctx.Get());kidSnow.bind(ctx.Get(),s);forest.clear();
         auto v=backgroundLife?visits(s):Visits{};double start=arrivalStart(s.seed);
         double bear=playing.bearStart,yeti=playing.yetiStart;
         if(yeti<0&&v.cast==Guest::Yeti)yeti=start;
         if(bear<0&&v.cast==Guest::Bears)bear=start;
         if(s.story==Story::Nativity||v.cast==Guest::Nativity)bear=-1;
         Scene footprint=s;
+        if(s.story==Story::Elves)footprint.time=workshop::blockingTime(float(s.time));
         if(yeti>=0&&s.story!=Story::Yeti){footprint.story=Story::Yeti;footprint.time=std::max(0.,s.time-yeti);footprint.crossing=true;}
         yetiSnow.bind(ctx.Get(),footprint,s.story==Story::Elves,footprint.crossing?trailSeconds:1e10);
         if(c.story==Story::Rink){choose(0);ctx->PSSetShaderResources(9,1,sweater.GetAddressOf());Renderer::frame(s.time,s.seed);}
         else if(c.story==Story::Elves){
-            choose(1);actorsHere.clear();yetiTopper(s,actorsHere);
+            ctx->PSSetShaderResources(10,1,hearth.GetAddressOf());
+            choose(1);actorsHere.clear();yetiTopper(footprint,actorsHere);
             // Sometimes a single owl crosses the open sky during the light show.
-            double owlTime=s.time-(187.+shuffleKey(c.seed^771u)%4);
+            double owlTime=s.time-(workshop::showTime(187.f)+shuffleKey(c.seed^771u)%4);
             if(backgroundLife&&shuffleKey(c.seed^311u)%3==0&&owlTime>=0&&owlTime<16){
                 Scene owl{Story::Owl,22,owlTime,s.seed,s.cam,true};fauna::bird(owl,actorsHere);
                 ctx->PSSetShaderResources(11,1,plate.mask.GetAddressOf());
-                if(s.plate==11||s.plate==25)ctx->PSSetShaderResources(14,1,streetDepth.GetAddressOf());
             }
-            Glacier::frameWithGuests(std::min(185.97,s.time),c.seed,14,[&](int mode){
+            Glacier::frameWithGuests(std::min(double(workshop::cycle)-2.03,s.time),c.seed,14,[&](int mode){
                 if(actorsHere.empty())return;
                 choose(2);drawList(mode);choose(1);
             },plate.color.Get(),s.time);
@@ -243,12 +249,17 @@ struct Journey:workshop::Glacier{
         else{
             choose(2);collection(s);extras(s,v);
             ctx->PSSetShaderResources(11,1,plate.mask.GetAddressOf());
+            if(s.plate==11||s.plate==25)ctx->PSSetShaderResources(14,1,streetDepth.GetAddressOf());
             auto localCall=[&](Story type,double from){
                 if(from<0||s.time-from>=trailSeconds||s.time<from||s.story==type)return;
                 Scene guest=s;guest.story=type;guest.time=s.time-from;guest.crossing=true;
                 wildlife(guest,actorsHere);
             };
             localCall(Story::Bears,bear);localCall(Story::Yeti,yeti);
+            if(s.plate==4&&yeti>=0&&s.time>=yeti){
+                Scene decorator=s;decorator.story=Story::Yeti;decorator.crossing=true;decorator.time=s.time-yeti;
+                cathedralStars(decorator,actorsHere);
+            }
             if(v.cast==Guest::Deer)localCall(Story::Deer,start);
             // Dress the set on entry, including manually callable woods: summoning a bear must not summon a tree.
             photoTrees(s,s.plate==2||s.plate==4||s.plate==29,false,forest);

@@ -24,13 +24,36 @@ inline Mark meadowRoute(int k,double clock,V origin){
         {31.5f,-1.62f,.22f,E},{37,-1.62f,.22f,E},{39,-.79f,.22f,E},{40,-.79f,.22f,E}};
     static constexpr DeerMark younger[]={
         {0,.23f,.22f,W},{.75f,.23f,.22f,W},{1.70f,.23f,.22f,E},
-        {3.9f,2.40f,.22f,E},{5.12f,2.40f,.22f,W},{7.60f,2.40f,.22f,W},
+        {3.9f,3.00f,.66f,E},{5.12f,3.00f,.66f,W},{7.60f,3.00f,.66f,W},
         {10.67f,-.72f,.22f,W},{12.2f,-.72f,.22f,E},{15.8f,1.32f,.12f,E},
         {18.1f,1.32f,.12f,W},{28.4f,1.32f,.12f,W},{30.65f,.78f,.18f,W},
         {32.3f,.78f,.18f,E},{34.35f,1.32f,.12f,E},{36.1f,1.32f,.12f,W},
         {36.7f,1.32f,.12f,W},{39.6f,.23f,.22f,W},{40,.23f,.22f,W}};
     float u=float(wrap(clock,40));
-    return k==0?deerMark(hind,u,origin):k==1?deerMark(older,u,origin):deerMark(younger,u,origin);
+    auto m=k==0?deerMark(hind,u,origin):k==1?deerMark(older,u,origin):deerMark(younger,u,origin);
+    // Swing the entire family blocking as one rigid stage. The western
+    // turns now clear the near side and the eastern turns the far side,
+    // without changing a social distance, muzzle contact or planted turn.
+    constexpr float angle=.55f;
+    m.p=origin+ry(angle)(m.p-origin);m.yaw+=angle;
+    if(k==2&&u>=28.4f){
+        // After the second nuzzle the fawn rounds the open *inner* end of
+        // the east tree and inspects its near side. Do not change sides
+        // while the head or antlers still project against the masked card.
+        auto start=ry(angle)({1.32f,0,.12f}),end=ry(angle)({.23f,0,.22f});
+        DeerMark detour[]={{28.4f,start.x,start.z,W+angle},{29.9f,.53f,-.58f,-1.48f},
+            {30.7f,.53f,-.58f,-.12f},{32.6f,.31f,.96f,-.12f},{33.4f,.31f,.96f,1.38f},
+            {35.5f,1.90f,1.21f,1.38f},{36.7f,1.90f,1.21f,-1.76f},
+            {38.35f,.75f,.96f,-1.84f},{39.12f,.62f,.35f,-1.64f},
+            {39.95f,end.x,end.z,W+angle},{40,end.x,end.z,W+angle}};
+        m=deerMark(detour,u,origin);
+    }
+    // Keep the social group together on the upstage snow as the decorator
+    // passes along the apron. Both nose-to-nose holds use one rigid offset.
+    float social=gate(u,7.9f,12.6f,k==2?32.4f:35.0f,k==2?34.85f:38.f);
+    float clearance=gate(u,7.6f,11.8f,k==2?31.85f:37.9f,k==2?34.2f:39.95f);
+    m.p=m.p+V{.83f*clearance,0,-.91f*social};
+    return m;
 }
 inline float deerRun(int k,double clock){
     float u=float(wrap(clock,40));

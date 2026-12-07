@@ -1,5 +1,6 @@
 #include "../RibbonRink/rink.hlsl"
 #include "Tracks/tracks.hlsli"
+#include "Tracks/snowball.hlsli"
 #include "Fire/fire.hlsli"
 #include "River/river.hlsli"
 #include "Street/street.hlsli"
@@ -99,6 +100,22 @@ float4 journeyPS(Hit i):SV_Target{
     }
     return float4(lit,alpha);
 }
+float3 portableFire(float3 photo,float2 uv){
+    [branch]if(hearth.z>0){
+        float2 p=(uv*float2(1280,600)-hearth.xy)/hearth.z+float2(740,558);
+        [branch]if(all(p>=float2(617,359))&&all(p<=float2(863,590))){
+            float2 st=(p-float2(620,470))/float2(244,100);
+            float4 fuel=hearthPhoto.SampleLevel(linearClamp,saturate(st),max(0.,-log2(hearth.z)));
+            float silhouette=all(st>=0)&&all(st<=1)?fuel.a:0;
+            float2 rel=(p-float2(740,551))/float2(115,33);
+            float2 pool=(p-float2(740,553))/float2(137,42);float lit=saturate(1-dot(pool,pool));
+            photo=photo*(1-.30*exp(-2.6*dot(rel,rel)))+float3(.12,.047,.006)*lit*lit;
+            photo=lerp(photo,fuel.rgb*(.72+.11*sin(site.y*5.7+hearth.w)),silhouette);
+            if(p.y<=569.)photo=cfBurn(photo,p,site.y+hearth.w,photo,1);
+        }
+    }
+    return photo;
+}
 float4 stageComposite(Quad i):SV_Target{
     float2 uv=i.uv,px=1./float2(1280,600);
     float4 mask=detail.Sample(linearClamp,uv);float time=site.y;
@@ -116,22 +133,10 @@ float4 stageComposite(Quad i):SV_Target{
             photo=townSign.SampleLevel(linearClamp,(tile+clamp(local,.5,float2(223.5,95.5)))/float2(896,288),0).rgb;
         }
     }
-    [branch]if(hearth.z>0){
-        float2 fireP=(uv*float2(1280,600)-hearth.xy)/hearth.z+float2(740,558);
-        [branch]if(all(fireP>=float2(617,359))&&all(fireP<=float2(863,590))){
-            float2 st=(fireP-float2(620,470))/float2(244,100);
-            float4 fuel=hearthPhoto.SampleLevel(linearClamp,saturate(st),max(0.,-log2(hearth.z)));
-            float silhouette=all(st>=0)&&all(st<=1)?fuel.a:0;
-            float2 rel=(fireP-float2(740,551))/float2(115,33);
-            float shade=exp(-2.6*dot(rel,rel));
-            float2 pool=(fireP-float2(740,553))/float2(137,42);float lit=saturate(1-dot(pool,pool));
-            photo=photo*(1-.30*shade)+float3(.12,.047,.006)*lit*lit;
-            photo=lerp(photo,fuel.rgb*(.72+ .11*sin(site.y*5.7+hearth.w)),silhouette);
-            if(fireP.y<=569.)photo=cfBurn(photo,fireP,site.y+hearth.w,photo,1);
-        }
-    }
+    photo=portableFire(photo,uv);
     photo=applySnowTracks(photo,uv,mask,site.x,(uint)site.w,site.y);
     photo=applyYetiSnow(photo,uv,mask.g);
+    photo=applySnowballSnow(photo,uv,mask);
     float4 actor=figuresMap.Sample(linearClamp,uv)*.52;
     [unroll]for(int k=0;k<4;k++){float2 off=k==0?float2(.65,.43):k==1?float2(-.65,-.43):k==2?float2(-.43,.65):float2(.43,-.65);
         actor+=.12*figuresMap.Sample(linearClamp,uv+px*off);}
@@ -187,6 +192,7 @@ float4 atmospherePS(Quad i):SV_Target{
     float3 base=tex.Sample(linearClamp,uv).rgb;float t=weather.x;
     float3 emission=mirrorMap.Sample(linearClamp,uv).rgb;
     float exposed=1-figuresMap.Sample(linearClamp,uv).a*(lens.w>.5?mask.a:1.);
+    if(site.x==22&&site.y>=0&&hearth.z>0)base=lerp(base,portableFire(base,uv),exposed);
     float circuit=floor(emission.b*17.+.01);
     float phase=circuit*2.39996+site.z;
     float sparklePhase=frac(emission.b*17)*6.28318+phase;

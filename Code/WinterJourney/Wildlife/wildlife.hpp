@@ -1,5 +1,6 @@
 #pragma once
 #include "../show_types.hpp"
+#include "photo_trees.hpp"
 
 namespace winter { namespace fauna {
 enum Model : unsigned { Sow, Cub, Hind, Calf, Walker, Snowy, Harnessed, Trace, CrownStar };
@@ -53,7 +54,7 @@ inline Score score(double t,uint32_t seed) {
     double dist=lap*(cycle-resume+stop)+u-rampIntegral(u-stop,brake)+rampIntegral(u-resume,brake);
     return {dist,u,gate(u,stop,stop+brake,resume,resume+brake)};
 }
-struct Actor {unsigned model;int ordinal;float scale;Lane lane;};
+struct Actor {unsigned model;int ordinal;float scale;Lane lane;float cadence=0;};
 inline uint32_t personality(uint32_t seed,int k,unsigned salt){
     return seed^((uint32_t(k)+1)*0x9e3779b9u)^salt;
 }
@@ -101,6 +102,7 @@ inline float attention(double t,uint32_t seed,int k){
     return (hash01(key^n)>.5f?1.f:-1.f)*(.21f+.21f*hash01(key^n^22))*gate(u,.04f,.79f,1.79f,2.85f);
 }
 inline Actor actor(const Scene&s,Lane l,unsigned model,int k) {
+    if(s.plate==4&&model==Walker&&s.story==Story::Yeti)return {Walker,0,.90f,l,.94f};
     if(s.crossing){
         // Metres in the actual body rig. Distance to the host lens, not a
         // second miniature-stage transform, determines the projected size.
@@ -181,7 +183,7 @@ inline Mark shoreRoute(const Scene&s,int k,double time){
     yaw+=std::remainder(face-yaw,2*pi)*social;
     return {p,yaw};
 }
-inline constexpr V crownSocket{2.11672f,2.477f,-8.23171f};
+inline constexpr V crownSocket{2.11672f,2.640f,-8.23171f};
 inline Mark crownRoute(double time) {
     float t=float(time);V home{1.57f,0,-8.71f};
     float a=ease((t-163.0f)/9.6f),exit=ease((t-178.2f)/8.6f);
@@ -192,10 +194,14 @@ inline Mark crownRoute(double time) {
     yaw=mix(yaw,1.624f,ease((t-177.50f)/2.25f));
     return {p,yaw};
 }
+#include "forest_routes.inl"
+
 inline Mark crossingRoute(const Scene& s,const Actor& a,double time){
     unsigned key=personality(s.seed,a.ordinal,0x293f);
     float clock=float(time)-a.ordinal*3.1f;
     float u=(clock+.31f*std::sin(.58f*clock+5*hash01(key)))/31.5f;
+    if((a.model==Hind||a.model==Calf||a.model==Walker)&&(s.plate==2||s.plate==4||s.plate==29))
+        return forestCrossing(s,a,u);
     float row=s.plate==2?575.f:s.plate==4?530.f:s.plate==23?490.f:s.plate==26?454.f:446.f;
     float lateral=a.ordinal==1?-.30f:a.ordinal==2?.27f:0;
     V center=s.cam.ground(640,row);
@@ -222,6 +228,7 @@ inline Mark crossingRoute(const Scene& s,const Actor& a,double time){
     return {{x,0,z},std::atan2(2*side*half,dz)};
 }
 inline Mark route(const Scene&s,const Actor&a,double t) {
+    if(s.story==Story::Yeti&&s.plate==4)return placingRoute(s.cam,t);
     if(s.crossing)return crossingRoute(s,a,t);
     if(nursery(s))return shoreRoute(s,a.ordinal,t);
     if(s.story==Story::Elves&&a.model==Walker)return crownRoute(t);
@@ -246,13 +253,18 @@ inline Mark route(const Scene&s,const Actor&a,double t) {
     }
     float y=l.y+rz*cs+(a.ordinal==1?-1:a.ordinal==2?1:0)*rz*.48f;
     float x=mid+rx*sn;
+    if(s.plate==2&&(a.model==Walker||a.model==Hind||a.model==Calf)){
+        mid=680;rx=15;x=mid+rx*sn;
+    }
+    if(s.plate==29&&a.model==Walker)return forestLoop(s,a,th*.81);
+    if(s.plate==29&&(a.model==Hind||a.model==Calf))y-=40.f;
     auto p=s.cam.ground(x,y);
     // A line on the ground remains a line in this projection. A longer
     // tangent probe avoids sub-pixel yaw quantisation at the ellipse ends.
     auto q=s.cam.ground(x+rx*cs*.075f,y-rz*sn*.075f);
     return {p,std::atan2(q.x-p.x,q.z-p.z)};
 }
-inline float period(const Actor&a){return a.model==Walker?1.09f:a.model==Calf?.72f:a.model==Cub?.85f:a.model==Hind?1.10f:1.28f;}
+inline float period(const Actor&a){return a.cadence>0?a.cadence:a.model==Walker?1.09f:a.model==Calf?.72f:a.model==Cub?.85f:a.model==Hind?1.10f:1.28f;}
 inline float stridePeriod(const Scene&s,const Actor&a){
     return period(a)*(a.model==Walker?1.f:(nursery(s)?.71f:.86f)+.15f*hash01(personality(herdSeed(s.seed,a),a.ordinal,872)));
 }
@@ -266,6 +278,7 @@ inline float onset(const Actor&a,int k) {
     constexpr float offset[]={.83f,.33f,0,.5f};return offset[k];
 }
 inline float duty(const Actor&a){return a.model==Walker?.62f:a.model==Calf?.57f:.66f;}
+inline bool forestSoles(const Scene&s){return s.story==Story::Yeti&&(s.plate==2||s.plate==4||s.plate==29);}
 struct Step {V sole;float swing,span,yaw;};
 inline Step step(const Scene&s,const Actor&a,int k,double t){
     const float per=stridePeriod(s,a),stance=duty(a);
@@ -337,6 +350,10 @@ inline Draw walk(const Scene&s,const Actor&a) {
     for(int k=0;k<count;k++){
         if(k<2&&stand>.01f)continue;
         int i=3+3*k;V h=root+body(j[i]-pivot),e=soles[k]+V{0,j[i+2].y,0};
+        if(forestSoles(s)){
+            Rot sole=ry(feet[k].yaw-m.yaw)*rx(-.14f*feet[k].swing*energy);
+            e=soles[k]+sole({0,j[i+2].y,0});
+        }
         float reach=(len(j[i+1]-j[i])+len(j[i+2]-j[i+1]))*.998f;
         float dx=h.x-e.x,dz=h.z-e.z;
         root.y-=std::max(0.f,h.y-e.y-std::sqrt(std::max(.0001f,reach*reach-dx*dx-dz*dz)));
@@ -400,7 +417,7 @@ inline Draw walk(const Scene&s,const Actor&a) {
     for(int k=0;k<count;k++){
         int i=3+3*k;float f=feet[k].swing;
         V h=p.bones[0](j[i]);Rot paw=rx(-.14f*f*energy);
-        if(!biped)paw=ry(feet[k].yaw-m.yaw)*paw;
+        if(!biped||forestSoles(s))paw=ry(feet[k].yaw-m.yaw)*paw;
         V e=soles[k]+paw({0,j[i+2].y,0});
         if(k<2&&stand>0){
             V tuck=p.bones[0](j[i]+V{(k?-.035f:.035f),-.48f,.021f})+V{0,-.08f,.12f};
@@ -464,13 +481,14 @@ inline void familyAct(const Scene&s,Draw&sow,Draw&one,Draw&two){
 #include "meadow.inl"
 
 inline constexpr V palmGrip{.542f,.799f,.085f},stemGrip{0,.057f,0};
+#include "forest_stars.inl"
 inline void topper(const Scene&s,std::vector<Draw>&out){
     if(s.story!=Story::Elves||s.plate!=22||s.time<163.)return;
     float t=float(s.time);
     Draw star;star.group=Group::Wildlife;star.model=CrownStar;star.pose.world=crownSocket;
     star.shadow=false;
     if(t>=186.8f){out.push_back(star);return;}
-    Actor a{Walker,0,1.145f,{}};Draw d=walk(s,a);auto&p=d.pose;const auto&j=rigs[Walker];
+    Actor a{Walker,0,1.22f,{}};Draw d=walk(s,a);auto&p=d.pose;const auto&j=rigs[Walker];
     float raise=ease((t-172.90f)/2.90f),seat=ease((t-175.80f)/.85f);
     float release=ease((t-176.85f)/1.32f);
     V shoulder=p.bones[0](j[9]),wrist=j[11];Rot basePalm=p.bones[11].r;
@@ -532,23 +550,30 @@ inline void flight(const Scene&s,std::vector<Draw>&out) {
     }
 }
 inline constexpr float townFlightSeconds=10.f;
+struct WingCycle {float lift,beats;};
+inline WingCycle wingCycle(double t){
+    float u=float(wrap(t,5.7));
+    if(u<3.15f)return {ease(u/3.15f)-.5f,ease(u/.38f)*ease((3.15f-u)/.48f)};
+    return {.5f-ease((u-3.15f)/2.55f),0};
+}
 inline V townOwlPoint(const Scene& s,float t){
     float cx=875.f+50.f*hash01(s.seed^639),radius=117.f+20.f*hash01(s.seed^860);
-    constexpr float enter=3.5f,loop=4.4f,leave=townFlightSeconds-enter-loop;
-    float speed=radius*2*pi/loop,high=87.f+12.f*hash01(s.seed^51);
-    float x,y,z;
+    constexpr float enter=3.15f,loop=5.7f,leave=townFlightSeconds-enter-loop;
+    float speed=radius*2*pi/loop;
+    float x;
     if(t<enter){
         float u=t/enter;
         x=cx-speed*(enter-t)-(cx+100-speed*enter)*(1-u)*(1-u);
-        y=mix(23.f,high,ease((x-432.f)/(cx-432.f)));z=25;
     }else if(t<enter+loop){
         float a=(t-enter)*2*pi/loop;x=cx+radius*std::sin(a);
-        y=high+49.f*(1-std::cos(a));z=25.f-2.8f*(1-std::cos(a));
     }else{
         float u=(t-enter-loop)/leave;
-        x=cx+speed*leave*u+(1380-cx-speed*leave)*u*u;y=high-17.f*ease(u);z=25;
+        x=cx+speed*leave*u+(1380-cx-speed*leave)*u*u;
     }
-    return s.cam.at(x,y,z);
+    // Bank away during the descending part of the orbit so perspective
+    // does not turn a real climb into a visible dive.
+    float lift=wingCycle(t).lift,z=26.f+8.8f*(.5f-lift);
+    auto p=s.cam.at(x,0,z);p.y=s.cam.eye+3.82f+.39f*lift;return p;
 }
 inline void bird(const Scene&s,std::vector<Draw>&out){
     auto l=skyLane(s.plate);if(l.right-l.left<60)return;
@@ -556,24 +581,26 @@ inline void bird(const Scene&s,std::vector<Draw>&out){
     double a=wrap(s.time/(19.0+3.2*offset)+offset,1)*2*pi;
     float u=float(std::sin(a)),v=float(std::cos(a)),w=l.right-l.left;
     float x=(l.right+l.left)*.5f+w*.46f*u,y=l.y+l.depth*v;
-    float depth=24+3.1f*v;Draw d;d.group=Group::Wildlife;d.model=Snowy;d.shadow=false;
+    auto wing=wingCycle(s.time);float excursion=std::min(.65f,l.depth*.025f);
+    float depth=24-excursion*wing.lift;Draw d;d.group=Group::Wildlife;d.model=Snowy;d.shadow=false;
     d.scale=l.y<30?.36f:w<200?.44f:.79f;
     if(s.crossing){
         float f=float(s.time/16.);float side=s.seed&1?1.f:-1.f;
         x=640+side*(2*f-1)*760;y=l.y+.58f*l.depth*std::sin(f*2*pi+offset*9);
     }
     auto&p=d.pose;p.world=s.cam.at(x,y,depth);
-    V ahead=s.cam.at(x+w*.46f*v*.012f,y-l.depth*u*.012f,depth-3.1f*u*.012f);
+    V ahead=s.cam.at(x+w*.46f*v*.012f,y,24-excursion*wingCycle(s.time+.038).lift);
     p.yaw=std::atan2(ahead.x-p.world.x,ahead.z-p.world.z);
     if(s.crossing)p.yaw=((s.seed&1)?1.f:-1.f)*pi*.5f+.09f*v;
     float t=float(wrap(s.time,1000)),flap=std::sin(2*pi*2.18f*t+.8f);
-    float glide=gate(float(wrap(s.time,5.7)),1.5f,2.35f,4.25f,5.55f);
+    float glide=1-wing.beats;
+    p.world.y=s.cam.at(640,l.y,24).y+wing.lift*std::clamp(l.depth*.039f,.095f,.46f);
     auto&j=rigs[Snowy];Rot bank=rz(.27f*u)*rx(.045f*v);
     if(s.crossing&&s.plate==21){
         float at=float(s.time);p.world=townOwlPoint(s,at);
         V dir=townOwlPoint(s,at+.013f)-townOwlPoint(s,at-.013f);
         p.yaw=std::atan2(dir.x,dir.z);d.scale=.79f;
-        bank=rz(.55f*gate(at,3.35f,4.05f,7.35f,8.05f))*rx(-.12f*dir.y/std::max(.001f,len(dir)));
+        bank=rz(.55f*gate(at,3.f,3.7f,8.25f,8.95f))*rx(-.12f*dir.y/std::max(.001f,len(dir)));
     }
     p.bones[0]=attach({}, {}, bank);p.bones[2]=attach(j[2],bank(j[2]),bank*ry(.12f*v));
     for(int k=0;k<2;k++){int i=3+k*3;float side=k?-1.f:1.f;
@@ -588,6 +615,17 @@ inline void bird(const Scene&s,std::vector<Draw>&out){
 
 // Opt-in, keyed by the caller for a whole workshop visit (not a new Story).
 inline void yetiTopper(const Scene&s,std::vector<Draw>&out){fauna::topper(s,out);}
+// Separate from the guest lifetime: after the walker leaves, both stars
+// remain part of this postcard until the director cuts to a different one.
+inline void cathedralStars(const Scene&s,std::vector<Draw>&out){
+    if(s.plate!=4||s.story!=Story::Yeti||s.time<0)return;
+    if(s.time>=fauna::forestSeated[1]){
+        for(int k=0;k<2;k++)out.push_back(fauna::forestStar(s.cam,k));
+    }else{
+        auto d=fauna::walk(s,fauna::actor(s,fauna::groundLane(4),fauna::Walker,0));
+        fauna::placeStars(s,d,&out);
+    }
+}
 
 inline void wildlife(const Scene&s,std::vector<Draw>&out) {
     using namespace fauna;
@@ -600,7 +638,9 @@ inline void wildlife(const Scene&s,std::vector<Draw>&out) {
     int family=solo?1:l.right-l.left>650?3:l.right-l.left>270?2:1;
     for(int k=0;k<family;k++){
         unsigned model=solo?Walker:bears?(k?Cub:Sow):(k?Calf:Hind);
-        out.push_back(walk(s,actor(s,l,model,k)));
+        Draw d=walk(s,actor(s,l,model,k));
+        if(s.plate==4&&solo)placeStars(s,d,nullptr);
+        out.push_back(d);
     }
     if(!s.crossing&&nursery(s)&&family==3){size_t n=out.size();familyAct(s,out[n-3],out[n-2],out[n-1]);}
 }

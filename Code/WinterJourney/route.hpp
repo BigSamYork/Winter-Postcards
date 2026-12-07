@@ -1,5 +1,6 @@
 #pragma once
 #include "visits.hpp"
+#include "../GlacierElves/work.hpp"
 #include <deque>
 #include <random>
 
@@ -37,7 +38,7 @@ public:
 struct Playing{Card card;double clock=0,holdAge=0;double bearStart=-1,yetiStart=-1;};
 struct JourneyClock{
     static constexpr double fadeSeconds=3.2;
-    static constexpr double elfStarSeated=176.65,elfFarewell=elfStarSeated+30.;
+    static constexpr double elfStarSeated=workshop::showTime(176.65f),elfFarewell=elfStarSeated+30.;
     Route route;Playing now{},incoming{};bool fading=false;double phase=0,weather=0,elfBookmark=0;
     int settingSeconds=-1;uint32_t key,visit=0,elfPlot=0;bool bearPending=false,yetiPending=false;
     explicit JourneyClock(uint32_t seed):route(seed),key(seed){now=play(route.next());}
@@ -84,7 +85,7 @@ struct JourneyClock{
             bearPending=false;
         }
         if(yetiPending&&woodland){
-            if(now.yetiStart<0||now.clock-now.yetiStart>=trailSeconds)now.yetiStart=now.clock;
+            if(now.yetiStart<0||(c.plate!=4&&now.clock-now.yetiStart>=trailSeconds))now.yetiStart=now.clock;
             yetiPending=false;
         }
     }

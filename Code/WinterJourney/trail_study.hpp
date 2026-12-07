@@ -58,8 +58,19 @@ inline void checkVisitors(std::ostream& log){
     }
     verify(invitations>930&&invitations<1120,"Town owl rate not approximately 1 in 4");
     Scene owl{Story::Owl,21,0,43,lensFor(21),true};auto pos=[&](float t){return owl.cam.project(fauna::townOwlPoint(owl,t));};
-    V entry=pos(0),start=pos(3.5f),q1=pos(4.6f),q2=pos(5.7f),q3=pos(6.8f),end=pos(7.9f),exit=pos(10);
-    verify(entry.x< -80&&exit.x>1360&&len(start-end)<.01f&&q1.x>start.x+100&&q3.x<start.x-100&&q2.y>start.y+80&&q2.z<start.z-4,
+    V entry=pos(0),start=pos(3.15f),q1=pos(4.575f),q2=pos(6.f),q3=pos(7.425f),end=pos(8.85f),exit=pos(10);
+    verify(entry.x< -80&&exit.x>1360&&std::abs(start.x-end.x)<.01f&&q1.x>start.x+100&&q3.x<start.x-100&&q2.y>start.y+25&&q2.z>start.z+4,
            "The named-town owl must fly in, complete a banked circuit and clear the far edge");
-    log<<"Roofline owl: "<<invitations<<"/4096 visit seeds; one full circuit, centre x "<<start.x<<", width "<<q1.x-q3.x<<" px, depth change "<<start.z-q2.z<<" m. No opacity envelope.\n";
+    log<<"Roofline owl: "<<invitations<<"/4096 visit seeds; one full circuit, centre x "<<start.x<<", width "<<q1.x-q3.x<<" px, depth change "<<q2.z-start.z<<" m. No opacity envelope.\n";
+    for(int plate:{1,2,12,14,19,20,21,22,23}){
+        Scene s{Story::Owl,plate,0,43,lensFor(plate),plate!=14};
+        auto point=[&](double t){s.time=t;std::vector<Draw> d;fauna::bird(s,d);return d.at(0).pose.world;};
+        for(double t=.06;t<15.;t+=.05){
+            float u=float(fauna::wrap(t,5.7));if(u<.05f||std::abs(u-3.15f)<.05f)continue;
+            auto prev=point(t-.02),next=point(t+.02);
+            float dy=next.y-prev.y,screen=s.cam.project(next).y-s.cam.project(prev).y;
+            verify(u<3.15f?(dy>0&&screen<0):(dy<0&&screen>0),"Owl altitude or projected flight disagrees with wing phase");
+        }
+    }
+    log<<"Owl flight: model altitude and screen altitude rose on wingbeats and fell during glides on all nine sampled host lenses.\n";
 }

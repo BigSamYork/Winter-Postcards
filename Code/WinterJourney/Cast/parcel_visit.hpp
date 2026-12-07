@@ -4,15 +4,15 @@ struct ParcelVisit {
     explicit ParcelVisit(const Scene& scene):s(scene),meeting(s.cam.ground(668,499)){}
     Path route(int who,float t)const{
         V mark=meeting+(who?V{-.39f,0,.12f}:V{.38f,0,-.12f});
-        V start=s.cam.ground(who?474.f:811.f,who?494.f:528.f);
-        V finish=mark+V{who?12.f:-12.f,0,who?-.69f:-1.18f};
+        V start=s.cam.ground(who?550.f:739.f,who?563.f:465.f);
+        AvenueTurn street(s.cam,mark,who?727.f:552.f,who?1:-1);
         float in=curve(t,0,who?6.60f:6.40f),leave=t-(who?18.70f:18.05f);
         float dist=rampIntegral(leave,.88f)*(who?.81f:.74f);
-        V dir=unit(finish-mark),pos=mix(start,mark,in)+dir*dist;
+        V pos=mix(start,mark,in)+(street.at(dist)-mark);
         V facing=unit((who?V{.78f,0,-.17f}:V{-.78f,0,.17f}));
         float yaw=yawTo(mark-start);
         yaw+=std::remainder(yawTo(facing)-yaw,2*pi)*curve(t,4.1f,6.4f);
-        yaw+=std::remainder(yawTo(dir)-yaw,2*pi)*curve(leave,-.82f,.75f);
+        yaw+=std::remainder(street.yaw(dist)-yaw,2*pi)*curve(leave,-.82f,.75f);
         return {pos,yaw};
     }
     V groundBox(int i)const{return meeting+(i?V{-.265f,0,.24f}:V{.23f,0,.10f});}

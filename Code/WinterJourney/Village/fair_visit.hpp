@@ -2,13 +2,13 @@
 struct FairRound {
     float t;uint32_t key;bool busy;int side;
     explicit FairRound(const Scene& s){
-        double clock=std::max(0.,s.time),round=std::floor(clock/65.);
-        t=float(clock-65.*round);
+        double clock=std::max(0.,s.time),round=std::floor(clock/84.);
+        t=float(clock-84.*round);
         auto n=uint32_t(std::fmod(round,4294967296.));
         key=shuffleKey(s.seed+0x9e3779b9u*n);
         busy=((shuffleKey(s.seed)^n)&1)!=0;side=key&4?1:-1;
     }
-    float sale(int i)const{return 7.f+i*(busy?11.f:19.f);}
+    float sale(int i)const{return 14.f+i*(busy?13.f:21.f);}
     unsigned model(int i)const{
         constexpr unsigned ids[]={village_art::Guest,PineBuyer,DriverActor};
         return ids[((key>>5)%3+i*(key&2?2:1))%3];
@@ -27,6 +27,15 @@ struct FairPath {
         stride=std::min({1.f,u/r,(1-u)/r});
         yaw=faceTurn(faceTurn(yaw,dir,beat(u,0,.19f)),nextYaw,beat(u,.80f,1));
     }
+    void road(float t,float a,float b,const AvenueTurn& road,bool arriving,float lastYaw){
+        if(t<a)return;
+        float u=sat((t-a)/(b-a)),r=.12f;
+        float progress=(u<r?u*u/(2*r):u>1-r?1-r-(1-u)*(1-u)/(2*r):u-r*.5f)/(1-r);
+        float at=road.total*(arriving?1-progress:progress);pos=road.at(at);
+        distance+=road.total*progress;stride=std::min({1.f,u/r,(1-u)/r});
+        float direction=road.yaw(at)+(arriving?pi:0.f);
+        yaw=faceTurn(faceTurn(yaw,direction,beat(u,0,.12f)),lastYaw,beat(u,.85f,1));
+    }
 };
 struct Customer {
     Draw d;float age,enter,end;
@@ -34,25 +43,24 @@ struct Customer {
 inline Customer customer(const Scene& s,V c,const FairRound& r,int i){
     float sale=r.sale(i),t=r.t;
     int side=r.busy?(i==0?-r.side:r.side):r.side*(i==1?-1:1);
-    V stop=c+V{.67f,0,.32f},wait1=stop+V{r.side*.99f,0,1.33f},wait2=stop+V{r.side*1.93f,0,2.38f};
-    V entry=s.cam.ground(side>0?1480.f:-200.f,583);
+    V stop=c+V{.67f,0,.32f},wait1=stop+V{r.side*.63f,0,1.33f},wait2=stop+V{r.side*1.23f,0,2.38f};
     // Depart via a separate foreground aisle, not back through the waiting people.
     int exitSide=r.busy?-r.side:-side;
-    V bend=stop+V{.37f*exitSide,0,2.24f},exit=s.cam.ground(exitSide>0?1480.f:-200.f,589);
-    float start=r.busy?(i==0?0.f:i==1?1.8f:4.7f):sale-7.f,end=sale+16.8f;
+    V entryMark=r.busy&&i?(i==1?wait1:wait2):stop;
+    AvenueTurn inbound(s.cam,entryMark,side>0?822.f:498.f,side);
+    AvenueTurn outbound(s.cam,stop,exitSide>0?915.f:413.f,exitSide);
+    float start=r.busy?(i==0?0.f:i==1?1.8f:4.7f):sale-14.f,end=sale+22.f;
     constexpr float atCounter=-1.99f;
-    float facing=std::atan2(-r.side*.99f,-1.33f);
-    FairPath path{entry,std::atan2(stop.x-entry.x,stop.z-entry.z)};
+    float facing=std::atan2(-r.side*.63f,-1.33f);
+    FairPath path{inbound.edge,inbound.yaw(inbound.total)+pi};
     if(r.busy&&i){
-        path.leg(t,start,i==1?9.1f:12.25f,entry,i==1?wait1:wait2,facing);
-        if(i==2)path.leg(t,15.95f,18.1f,wait2,wait1,facing);
+        path.road(t,start,i==1?15.4f:18.7f,inbound,true,facing);
+        if(i==2)path.leg(t,sale-14.9f,sale-12.5f,wait2,wait1,facing);
         path.leg(t,sale-3.10f,sale,wait1,stop,atCounter);
-    }else path.leg(t,start,sale,entry,stop,atCounter);
-    float turn=beat(t,sale+6.04f,sale+7.13f),outYaw=std::atan2(bend.x-stop.x,bend.z-stop.z);
+    }else path.road(t,start,sale,inbound,true,atCounter);
+    float turn=beat(t,sale+6.04f,sale+7.13f),outYaw=outbound.yaw(0);
     path.yaw=faceTurn(path.yaw,outYaw,turn);
-    float finalYaw=std::atan2(exit.x-bend.x,exit.z-bend.z);
-    path.leg(t,sale+7.13f,sale+9.65f,stop,bend,finalYaw);
-    path.leg(t,sale+9.65f,end,bend,exit,finalYaw);
+    path.road(t,sale+7.13f,end,outbound,false,outbound.yaw(outbound.total));
     float gait=path.distance+.055f*(r.key%11)+.16f*i;
     Draw d=actor(r.model(i),path.pos,path.yaw,{0,-.071f+.012f*path.stride*std::cos(gait*11.64f),0},
                  .052f,.05f*std::sin(t*.72f+i),t);

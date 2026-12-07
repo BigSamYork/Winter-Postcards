@@ -1,5 +1,6 @@
 #pragma once
 #include "../show_types.hpp"
+#include "../Street/avenue.hpp"
 
 namespace winter::town {
 inline constexpr unsigned Claudia=7; // East lantern keeper and the courier's neighbor.
@@ -65,6 +66,14 @@ template<class Travel> inline V step(Travel route,float t,int foot,float period,
     p.y+=std::min(.075f,.26f*len(b-a))*std::sin(pi*f);return p;
 }
 inline uint32_t hash(uint32_t x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;return x^(x>>16);}
+inline void dressClaudia(uint32_t seed,std::vector<Draw>& out){
+    constexpr unsigned skirt=28,snowPants=29;
+    const unsigned look=hash(seed^0x434c4155u)%3;
+    if(!look)return; // The base model already wears black leggings.
+    for(const Draw& d:out)if(d.group==Group::Cast&&d.model==Claudia){
+        Draw garment=d;garment.model=look==1?skirt:snowPants;out.push_back(garment);return;
+    }
+}
 inline float walkBeat(float t,float period,float speed){
     // At .58 of a stride the same-side boot is furthest aft, not forward.
     return -std::cos(2*pi*(t/period-.055f))*speed;
@@ -82,11 +91,28 @@ inline Rig walker(unsigned model,Camera cam,float t,float x,float y,float dx,flo
     r.palm(0,mix(r.walkHand(0,beat),r.shoulder(0)+V{.24f+.073f*std::sin(t*5),.17f,.12f},wave));
     r.palm(1,r.walkHand(1,beat));return r;
 }
+inline Rig roadWalker(const Scene& s,unsigned id,int lane,float t,float size,float wave=0){
+    constexpr float lanes[]={449,534,625,738,838};
+    float x=lanes[lane];int side=((s.seed>>(lane+2))^lane)&1?1:-1;
+    AvenueTurn street(s.cam,s.cam.ground(611+(x-611)*.225f,405.f+lane*1.35f),x,side);
+    float cycle=street.total*(2.45f+.13f*lane),period=.97f+.019f*lane;
+    auto travel=[&](float at){
+        float phase=2*pi*at/cycle,u=(1-std::cos(phase))*.5f,d=street.total*u;
+        return Path{street.at(d),street.yaw(d)+pi*.5f*(1-std::tanh(7.f*std::sin(phase)))};
+    };
+    auto p=travel(t);Rig r(id,p.p,p.yaw,size);
+    float speed=sat(len(travel(t+.04f).p-travel(t-.04f).p)/.088f);
+    float arm=walkBeat(t,period,speed);
+    r.begin(r.local(step(travel,t,0,period,.098f*size)),r.local(step(travel,t,1,period,.098f*size)),
+            .034f,.062f,.050f*arm,.1f-.085f*arm,.016f*std::sin(t*.72f),.65f*arm);
+    r.palm(0,mix(r.walkHand(0,arm),r.shoulder(0)+V{.24f+.073f*std::sin(t*5),.17f,.12f},wave));
+    r.palm(1,r.walkHand(1,arm));return r;
+}
 inline void santa(const Scene& s,std::vector<Draw>& out){
     float t=float(s.time)+float(s.seed%23)*.21f;
     if(s.story==Story::Santa){
         float wave=curve(std::fmod(t,17.f),3,4.3f)*(1-curve(std::fmod(t,17.f),7,8.2f));
-        auto r=walker(2,s.cam,t,543,447,263,100,1.0f,.29f,wave);r.emit(out);
+        auto r=roadWalker(s,2,2,t+8,1.f,wave);r.emit(out);
     }else{
         V anchor=flightAnchor(s);prop(out,15,anchor,1.f).shadow=false;
         Rig r(2,anchor+V{.11f,.58f,0},pi*.5f,.83f);r.begin({.115f,-.54f,.30f},{-.115f,-.54f,.30f},.27f,.07f,0,.19f,-.04f,.10f*std::sin(t));
@@ -139,7 +165,7 @@ inline void incidental(const Scene& s,std::vector<Draw>& out){
         for(int k=4;k<=10;k++)d.pose.bones[k].offset=joints[14][k]*smile;
         float blink=std::fmod(t+1.4f,5.37f);for(int k=0;k<2;k++){V p{k?.082f:-.082f,1.405f,.198f};Rot r;r.y.y=1-.92f*curve(blink,0,.09f)*(1-curve(blink,.14f,.28f));d.pose.bones[11+k]=attach(p,p,r);}
     }else if(s.story==Story::Lantern){
-        auto r=walker(5,s.cam,t,482,487,346,58,1.08f,.18f,0);r.emit(out);prop(out,10,r.tip[1],.78f,r.pose.yaw);
+        auto r=roadWalker(s,5,1,t+12,1.08f);r.emit(out);prop(out,10,r.tip[1],.78f,r.pose.yaw);
     }else if(s.story==Story::Peek){
         // A brief look around the roofline; architectural occlusion is applied
         // from the plate's geometry mask, not a rectangular crop of the figure.
@@ -147,17 +173,17 @@ inline void incidental(const Scene& s,std::vector<Draw>& out){
         if(f>0){V pos=s.cam.at(902,488-43*f,10);Rig r(8,pos,.38f,.62f);r.begin({.09f,0,0},{-.09f,0,.03f},.28f,.22f,0,.54f*std::sin(t),.12f,0);
             r.palm(0,r.rest(0));r.palm(1,r.rest(1));r.emit(out,false);}
     }else if(s.story==Story::Gifts){
-        struct Stroll{unsigned id;float x,y,dx,dy,phase,size;};
-        constexpr Stroll sidewalk[]={{0,465,410,-388,99,0,1.0f},{1,576,447,-95,92,15,1.02f},
-            {5,675,437,147,94,9,1.01f},{8,775,417,412,109,25,.95f},{6,595,422,-46,36,35,.95f}};
-        for(auto path:sidewalk){
-            auto extra=walker(path.id,s.cam,t+path.phase+(s.seed%19)*.21f,path.x,path.y,path.dx,path.dy,path.size,.11f,0);
+        struct Stroll{unsigned id;float phase,size;};
+        constexpr Stroll walkers[]={{0,2,1.0f},{1,44,1.02f},{5,14,1.01f},{8,51,.95f},{6,22,.95f}};
+        for(int i=0;i<5;i++){
+            auto path=walkers[i];
+            auto extra=roadWalker(s,path.id,i,t+path.phase+(s.seed%19)*.21f,path.size);
             extra.emit(out);
             if(path.id==5)prop(out,10,extra.tip[1],.72f,extra.pose.yaw);
         }
         ParcelVisit(s).draw(out);
     }else if(s.story==Story::Market){
-        prop(out,21,s.cam.ground(517,560),1.25f,-.22f);prop(out,21,s.cam.ground(875,556),1.25f,.29f);
+        prop(out,21,s.cam.ground(517,480),1.25f,-.22f);prop(out,21,s.cam.ground(875,476),1.25f,.29f);
     }
 }
 inline void pond(const Scene& s,std::vector<Draw>& out){

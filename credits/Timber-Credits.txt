@@ -1,0 +1,28 @@
+Nativity shelter 12 / photographic timber
+
+The two source photographs already live in NorthVillage\Art. Both are CC0
+1.0; neither is a downloaded bark tile, a generated imitation of a photo,
+nor an image of someone else's game. No source was uploaded or modified.
+The SHA-256 checks and exact native-pixel samples are in shelter.py.
+
+Simon Mumenthaler, "Klosters Parsenn resort", Klosters, Switzerland,
+31 January 2017. Parsenn.jpg (3840 x 2563). Originally published under CC0
+before the Unsplash licence change; provenance and archived listing:
+https://commons.wikimedia.org/wiki/File:Klosters_Parsenn_resort_(Unsplash).jpg
+https://web.archive.org/web/20170428181920/https://unsplash.com/photos/LRnfFgKdVSI
+The two weathered horizontal log faces above the window were cropped at
+(2284,1108)-(3040,1143) and (2230,1158)-(3010,1186), then stood upright.
+The left outbuilding supplies three separate saw-cut board faces for the
+bare roof, not the snow or rafters of the photographed cabin.
+
+Cbaile19, "Chatham Village, 2001-01-01, 01", Pittsburgh, 1 January 2001;
+photographer's own work, explicitly CC0. Chatham.jpg (3840 x 2608).
+https://commons.wikimedia.org/wiki/File:Chatham_Village,_2001-01-01,_01.jpg
+The narrow leaning strip inside the central foreground trunk in rows
+1670-2320 supplies the bark, not its branches, snow or the building behind.
+
+The crops are rectified, locally de-lit, warm-graded and blended around a
+cylinder UV seam. Registered relief is derived from the same real pixels;
+it is not a measured normal scan. Alternate post meridians turn different
+knots toward the audience. No texture is projected onto a plate.
+https://creativecommons.org/publicdomain/zero/1.0/
