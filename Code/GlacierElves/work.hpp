@@ -3,6 +3,7 @@
 
 namespace workshop {
 using namespace rink;
+using rink::pi;
 constexpr float height=2.64f,radius=1.04f,rung=.222f,cycle=248.f;
 inline const float length=std::hypot(height,radius);
 constexpr bool stagedWorkshop=true;

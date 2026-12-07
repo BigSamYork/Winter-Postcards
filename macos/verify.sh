@@ -20,5 +20,5 @@ for bundle in "$app" "$saver"; do
     [[ -s "$bundle/Contents/Resources/distribution-notices.txt" ]]
 done
 chmod u+x "$dist/WPVerify"
-"$dist/WPVerify" "$app" "$saver"
+"$dist/WPVerify" "$app" "$saver" "$dist/render-$(uname -m).png"
 "$app/Contents/MacOS/WinterPostcards" --check-window

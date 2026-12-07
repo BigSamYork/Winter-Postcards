@@ -40,6 +40,7 @@ jobs:
             macos/build/*.zip
             macos/build/SHA256SUMS
             macos/build/WPVerify
+            macos/build/render-x86_64.png
           compression-level: 0
           if-no-files-found: error
           retention-days: 7

@@ -78,7 +78,7 @@ def build(exe, out):
         libs.mkdir()
         for entry in SHADERS:
             air = stage/f"{entry}.air"
-            run("xcrun","-sdk","macosx","metal","-std=macos-metal2.4","-mmacosx-version-min=13.0",
+            run("xcrun","-sdk","macosx","metal","-std=macos-metal2.4","-mmacosx-version-min=13.0","-fno-fast-math",
                 "-c", source/f"{entry}.metal","-o",air)
             run("xcrun","-sdk","macosx","metallib",air,"-o",libs/f"{entry}.metallib")
 

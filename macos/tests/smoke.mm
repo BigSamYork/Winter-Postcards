@@ -1,5 +1,6 @@
 #import <AppKit/AppKit.h>
 #import <Metal/Metal.h>
+#import <ImageIO/ImageIO.h>
 #import <ScreenSaver/ScreenSaver.h>
 #import "../Stage.h"
 #include "../engine/WPShow.hpp"
@@ -49,6 +50,21 @@ int different(const Pixels& a,const Pixels& b,int threshold) {
         if(std::max({std::abs(a[i]-b[i]),std::abs(a[i+1]-b[i+1]),std::abs(a[i+2]-b[i+2])})>threshold)++count;
     return count;
 }
+void saveSheet(const Pixels& pixels,NSURL *url){
+    constexpr int width=4*w/2,height=6*h/2;
+    NSData *data=[NSData dataWithBytes:pixels.data() length:pixels.size()];
+    CGDataProviderRef provider=CGDataProviderCreateWithCFData((__bridge CFDataRef)data);
+    CGColorSpaceRef colors=CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGImageRef image=CGImageCreate(width,height,8,32,width*4,colors,
+        CGBitmapInfo(kCGBitmapByteOrder32Little)|CGBitmapInfo(kCGImageAlphaNoneSkipFirst),
+        provider,nullptr,false,kCGRenderingIntentDefault);
+    CGImageDestinationRef dest=CGImageDestinationCreateWithURL((__bridge CFURLRef)url,CFSTR("public.png"),1,nullptr);
+    if(!image||!dest)throw std::runtime_error("Cannot create proof image");
+    CGImageDestinationAddImage(dest,image,nullptr);
+    bool ok=CGImageDestinationFinalize(dest);
+    CFRelease(dest);CGImageRelease(image);CGColorSpaceRelease(colors);CGDataProviderRelease(provider);
+    if(!ok)throw std::runtime_error("Cannot write proof image");
+}
 void checkSaver(NSString *path,bool live) {
     NSError *error=nil;
     NSBundle *bundle=[NSBundle bundleWithPath:path];
@@ -77,7 +93,7 @@ void checkSaver(NSString *path,bool live) {
 
 int main(int argc,char **argv) {
     @autoreleasepool {
-        if(argc!=3){std::fprintf(stderr,"Usage: smoke app-bundle saver-bundle\n");return 2;}
+        if(argc!=4){std::fprintf(stderr,"Usage: smoke app-bundle saver-bundle proof.png\n");return 2;}
         try {
             [NSApplication sharedApplication];
             id<MTLDevice> device=MTLCreateSystemDefaultDevice();
@@ -95,6 +111,7 @@ int main(int argc,char **argv) {
                 {10,26,.48,43},{11,26,12,43},{12,4,6,43},{13,14,12,43},{14,4,4.3,43},
                 {15,13,15,43},{16,22,128.2,43},{17,11,13,43},{18,21,4.7,43},{19,11,7.8,43},
                 {20,30,8.3,43},{21,31,12.85,43},{22,20,12,43}};
+            Pixels sheet(4*(4*w/2)*(6*h/2),0);
             for(auto c:cues) @autoreleasepool {
                 auto a=probe.sample(c.story,c.plate,c.t,c.seed);
                 auto b=probe.sample(c.story,c.plate,c.t+.6,c.seed);
@@ -104,8 +121,12 @@ int main(int argc,char **argv) {
                     contrast=different(a,empty,10);
                 }
                 std::printf("story %d plate %d: changed %d pixels, %d versus quiet\n",c.story,c.plate,motion,contrast);
+                for(int y=0;y<h/2;y++)for(int x=0;x<w/2;x++)
+                    std::memcpy(&sheet[4*((y+(c.story/4)*(h/2))*(4*w/2)+x+(c.story%4)*(w/2))],
+                                &a[4*(y*2*w+x*2)],4);
                 if(motion<4||(c.story&&contrast<12))throw std::runtime_error("Missing or static postcard performance");
             }
+            saveSheet(sheet,[NSURL fileURLWithPath:[NSString stringWithUTF8String:argv[3]]]);
             probe.show.frame(0,probe.output);auto a=probe.pixels();
             probe.show.key('P');probe.show.frame(2,probe.output);
             if(different(a,probe.pixels(),0)!=0)throw std::runtime_error("Paused frame changed");

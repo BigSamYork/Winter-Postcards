@@ -5,6 +5,7 @@
 
 namespace winter {
 using namespace rink;
+using rink::pi;
 inline uint32_t shuffleKey(uint32_t x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;return x^(x>>16);}
 enum class Story {Quiet,Bears,Deer,Snowballs,Yeti,Santa,Sleigh,Market,Wreath,Express,Cutter,Sled,Nativity,Owl,Snowman,Rink,Elves,Lantern,Peek,Gifts,Pond,Village,ShoreSkate};
 enum class Group {Wildlife,Village,Cast,Workshop};

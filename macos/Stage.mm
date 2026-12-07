@@ -120,6 +120,10 @@
         if (!drawable) return; // Hidden/minimized or the screensaver host is stopping.
         try {
             _show->frame(NSProcessInfo.processInfo.systemUptime-_origin, drawable.texture);
+            if (_standalone) {
+                NSString *title = [NSString stringWithUTF8String:_show->status().c_str()];
+                if (![self.window.title isEqualToString:title]) self.window.title = title;
+            }
             id<MTLCommandBuffer> present = [_show->queue() commandBuffer];
             if (!present) throw std::runtime_error("Unable to submit the display buffer");
             [present presentDrawable:drawable];

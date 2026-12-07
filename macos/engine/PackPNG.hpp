@@ -1,6 +1,7 @@
 #pragma once
 #include <zlib.h>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <stdexcept>
 #include <vector>

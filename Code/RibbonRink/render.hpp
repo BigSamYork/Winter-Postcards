@@ -3,6 +3,7 @@
 #include "face_acting.hpp"
 #ifdef WP_METAL
 #include "../../macos/engine/MetalCommands.hpp"
+#include "../../macos/engine/PackPNG.hpp"
 #else
 #include <d3d11.h>
 #include <dxgi.h>

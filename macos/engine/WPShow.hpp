@@ -6,7 +6,8 @@
 
 namespace wpmac {
 // Build: compile engine/*.mm as Objective-C++17 with ARC, link Foundation,
-// Metal and the system zlib (-lz). No Direct3D or third-party runtime.
+// Metal and the system zlib (-lz). Load offline shaders/ID.metallib (main0)
+// and runtime/ID.bin from Resources. No Direct3D or third-party runtime.
 // Call serially. resources is the bundle's Resources directory, not the bundle URL.
 // width/height specify the internal postcard resolution (normally 1920x900 or
 // 640x300); the destination can be a different size and is fitted on each draw.

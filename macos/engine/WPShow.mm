@@ -1,9 +1,9 @@
 #include "WPShow.hpp"
-#include "PackPNG.hpp"
 #define WP_METAL 1
 #include "../../Code/WinterJourney/journey.hpp"
 
 namespace wpmac {
+static_assert(sizeof(rink::Params)==992 && sizeof(winter::Studio)==112);
 struct Show::Impl {
     winter::Journey run;
     bool paused=false;
