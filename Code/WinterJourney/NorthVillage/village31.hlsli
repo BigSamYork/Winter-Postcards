@@ -25,7 +25,8 @@ float3 village31Air(float3 base,float2 uv,float seconds,int plate,float exposed)
               *smoothstep(0.,2.,q.y)*(1.-smoothstep(46.,50.,q.y));
     float clock=frac((seconds+3.0)/23.);
     float center=lerp(-14.,73.,saturate(clock/.31));
-    float guest=.27*exp(-pow((q.x-center-.12*(q.y-23.))/7.8,2.))*(1.-smoothstep(.28,.34,clock));
+    float distanceFromCurtain=(q.x-center-.12*(q.y-23.))/7.8;
+    float guest=.27*exp(-distanceFromCurtain*distanceFromCurtain)*(1.-smoothstep(.28,.34,clock));
     base*=1.-pane*guest*exposed;
     return lerp(base,float3(.49,.49,.53),saturate(.25*mist*exposed));
 }

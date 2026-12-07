@@ -4,6 +4,8 @@ Winter Postcards is a silent, offline holiday show and Windows screensaver. A fa
 
 **[Windows player (.exe)](https://github.com/BigSamYork/Winter-Postcards/releases/download/v1.4.3/WinterPostcards.exe)** · **[Windows screensaver (.scr)](https://github.com/BigSamYork/Winter-Postcards/releases/download/v1.4.3/WinterPostcards.scr)**. Download either file directly; there is no ZIP to extract. Double-click the EXE to play, or right-click the SCR and select **Install**. No internet connection or speakers are needed for playback. Requires Windows 10/11 x64 and a Direct3D 11 feature-level 11.0 hardware driver.
 
+**[Mac player (.app ZIP)](https://github.com/BigSamYork/Winter-Postcards/releases/download/macos-v1.4.3-1/WinterPostcards-macOS-universal-player.zip)** · **[Mac screensaver (.saver ZIP)](https://github.com/BigSamYork/Winter-Postcards/releases/download/macos-v1.4.3-1/WinterPostcards-macOS-universal-screensaver.zip)**. Universal builds for Apple silicon and Intel, macOS 13 or later with Metal. Extract only the one you want. The Mac bundles are ad-hoc signed, not notarized. See [Mac installation, controls and build instructions](macos/README.md).
+
 | Key | Action |
 |---|---|
 | Right / Space | Fade to the next scene |
