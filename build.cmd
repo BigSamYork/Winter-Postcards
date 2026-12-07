@@ -1,7 +1,7 @@
 @echo off
 setlocal
 pushd "%~dp0Code\WinterJourney" || exit /b 1
-if not exist Build\plates.pak (echo Restore the official 1.4.2 assets first; see README.md. & exit /b 1)
+if not exist Build\plates.pak (echo Restore the official 1.4.3 assets first; see README.md. & exit /b 1)
 for /f "usebackq delims=" %%v in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%v"
 if not defined VSROOT (echo MSVC x64 and a Windows SDK are required. & exit /b 1)
 call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1

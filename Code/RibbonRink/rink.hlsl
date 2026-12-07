@@ -4,6 +4,7 @@ cbuffer Scene : register(b0) {
     float4 drawInfo;    // material, actor, geometry pass, clock
     float4 viewport;
     float4 contacts[6];
+    float4 facial,eyeMark;
 };
 Texture2D tex : register(t0);
 Texture2D detail : register(t1);
@@ -24,7 +25,32 @@ float3 yaw(float3 v){float c=cos(place.w),s=sin(place.w);return float3(c*v.x+s*v
 float4 camera(float3 p){
     float z=-p.z;return float4(p.x*(1050./640.),(p.y-2.25)*(1050./300.)+(1.-170./300.)*z,z*1.003-.12,z);
 }
+void expression(inout Vertex v){
+    [branch]if(facial.w>0 && abs(v.p.y-eyeMark.y)<.12 && v.p.z>eyeMark.z-.022){
+        float s=eyeMark.x;
+        float3 d=(float3(abs(v.p.x),v.p.y,v.p.z)-eyeMark.xyz)*eyeMark.w;
+        if(facial.w==3){
+            // These are textured brow cards, not eyelids. Keep a card rigid;
+            // a per-vertex blink stretches the hidden underside onto the cheek.
+            v.p.y+=s*.095*facial.z;
+        }else if(facial.w==2){
+            v.p.y-=s*(d.y+.04)*(.93*facial.x);
+            v.p.z-=s*.16*facial.x;
+        }else{
+            float lid=exp(-3.3*d.x*d.x-3.8*d.y*d.y)*(1-smoothstep(.22,.50,d.y));
+            float brow=exp(-3*d.x*d.x-8*(d.y-.49)*(d.y-.49));
+            v.p.y+=s*(.19*facial.z*brow-facial.x*(d.y+.065)*1.20*lid);
+            v.p.z+=s*.16*facial.x*lid;
+            if(facial.w==1){
+                float2 corner=float2((d.x+.23)*1.65,(d.y+2.10)*1.54);
+                float smile=facial.y*exp(-dot(corner,corner));
+                v.p.xy+=float2(sign(v.p.x)*.094,.171)*s*smile;
+            }
+        }
+    }
+}
 Hit actorVS(Vertex v){
+    expression(v);
     Hit o;float3 p=0,n=0;
     [unroll]for(int k=0;k<4;k++){p+=transformed(v.p,1,v.bone[k])*v.weight[k];n+=transformed(v.n,0,v.bone[k])*v.weight[k];}
 #ifdef RINK_FESTIVE

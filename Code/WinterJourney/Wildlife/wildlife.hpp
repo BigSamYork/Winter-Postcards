@@ -31,7 +31,7 @@ inline Lane skyLane(int plate) {
     case 17:return {18,66,21,1};case 18:return {584,785,22,2};
     case 19:return {452,1227,24,3};case 20:return {748,1240,36,4};
     case 21:return {387,1228,24,3};case 22:return {50,1230,76,17};
-    case 23:return {34,1246,81,24};default:return {};
+    case 23:return {34,1246,81,24};case 26:return {30,1250,109,14};default:return {};
     }
 }
 inline float hash01(uint32_t u) {
@@ -103,6 +103,7 @@ inline float attention(double t,uint32_t seed,int k){
 }
 inline Actor actor(const Scene&s,Lane l,unsigned model,int k) {
     if(s.plate==4&&model==Walker&&s.story==Story::Yeti)return {Walker,0,.90f,l,.94f};
+    if(s.plate==29&&!s.meadowCourt&&model==Walker&&s.story==Story::Yeti)return {Walker,0,s.crossing?.97f:.84f,l};
     if(s.crossing){
         // Metres in the actual body rig. Distance to the host lens, not a
         // second miniature-stage transform, determines the projected size.
@@ -229,6 +230,7 @@ inline Mark crossingRoute(const Scene& s,const Actor& a,double time){
 }
 inline Mark route(const Scene&s,const Actor&a,double t) {
     if(s.story==Story::Yeti&&s.plate==4)return placingRoute(s.cam,t);
+    if(s.story==Story::Yeti&&s.plate==29&&!s.meadowCourt)return meadowPlacingRoute(s,a,t);
     if(s.crossing)return crossingRoute(s,a,t);
     if(nursery(s))return shoreRoute(s,a.ordinal,t);
     if(s.story==Story::Elves&&a.model==Walker)return crownRoute(t);
@@ -549,60 +551,64 @@ inline void flight(const Scene&s,std::vector<Draw>&out) {
         out.push_back(trace);
     }
 }
-inline constexpr float townFlightSeconds=10.f;
+inline constexpr float townOrbitStart=5.4f,townOrbitPeriod=14.4f,townFlightSeconds=24.f;
 struct WingCycle {float lift,beats;};
 inline WingCycle wingCycle(double t){
     float u=float(wrap(t,5.7));
     if(u<3.15f)return {ease(u/3.15f)-.5f,ease(u/.38f)*ease((3.15f-u)/.48f)};
     return {.5f-ease((u-3.15f)/2.55f),0};
 }
-inline V townOwlPoint(const Scene& s,float t){
-    float cx=875.f+50.f*hash01(s.seed^639),radius=117.f+20.f*hash01(s.seed^860);
-    constexpr float enter=3.15f,loop=5.7f,leave=townFlightSeconds-enter-loop;
-    float speed=radius*2*pi/loop;
-    float x;
-    if(t<enter){
-        float u=t/enter;
-        x=cx-speed*(enter-t)-(cx+100-speed*enter)*(1-u)*(1-u);
-    }else if(t<enter+loop){
-        float a=(t-enter)*2*pi/loop;x=cx+radius*std::sin(a);
-    }else{
-        float u=(t-enter-loop)/leave;
-        x=cx+speed*leave*u+(1380-cx-speed*leave)*u*u;
+struct OwlArc{V p;float yaw,bank;WingCycle wing;};
+inline OwlArc owlArc(const Scene& s){
+    auto l=skyLane(s.plate);float w=l.right-l.left,t=float(s.time);
+    bool town=s.crossing&&s.plate==21;
+    float home=l.y,phase=hash01(s.seed^934),size=std::min(.65f,l.depth*.025f);
+    if(s.crossing&&!town){
+        float side=(s.seed&1)?1.f:-1.f;
+        auto wing=wingCycle(s.time);
+        float depth=24-size*wing.lift;
+        V p=s.cam.at(640+side*(2*t/16-1)*760,home,depth);
+        p.y=s.cam.at(640,home,24).y+wing.lift*std::clamp(l.depth*.039f,.095f,.46f);
+        return {p,side*pi*.5f,.035f*std::sin(t*.49f+phase),wing};
     }
-    // Bank away during the descending part of the orbit so perspective
-    // does not turn a real climb into a visible dive.
-    float lift=wingCycle(t).lift,z=26.f+8.8f*(.5f-lift);
-    auto p=s.cam.at(x,0,z);p.y=s.cam.eye+3.82f+.39f*lift;return p;
+    float period=town?townOrbitPeriod:25.f+2.f*phase;
+    float local=town?t-townOrbitStart:float(wrap(s.time+period*phase,period));
+    float rad=town?3.65f+.35f*phase:w*.40f*26/s.cam.focal;
+    float mid=town?27.f:26.f;
+    float cx=s.cam.at(town?856.f+40*phase:(l.right+l.left)*.5f,0,mid).x;
+    float u=std::clamp(local/period,0.f,1.f),a=u*(2*pi),farDepth=mid+rad;
+    V p{cx+rad*std::sin(a),0,-(mid+rad*std::cos(a))};
+    float lift=-.5f*std::cos(a);
+    WingCycle wing{lift,ease(u/.038f)*ease((.5f-u)/.043f)};
+    float speed=rad*2*pi/period;
+    if(town&&(local<0||local>period)){
+        float dt=local<0?local:local-period,span=local<0?townOrbitStart:townFlightSeconds-townOrbitStart-period;
+        float sign=dt<0?-1.f:1.f,edge=s.cam.at(dt<0?-145.f:1425.f,0,farDepth).x;
+        float f=std::abs(dt)/span;
+        p.x=cx+speed*dt+(edge-cx-sign*speed*span)*f*f*f;
+        wing=wingCycle(dt);
+    }
+    p.y=s.cam.at(640,town?59.f:home,mid).y+wing.lift*(town?.42f:std::clamp(l.depth*.045f,.14f,.54f));
+    float heading=local,bank=.23f;
+    if(town){
+        // Anticipate curvature by half a wingbeat; meet the tangents without
+        // snapping from a straight neck to a fully banked body in one frame.
+        heading=rampIntegral(local+.45f,.9f)-rampIntegral(local-period+.45f,.9f);
+        bank=.31f*ease((local+.75f)/1.50f)*ease((period+.75f-local)/1.50f);
+    }
+    return {p,pi*.5f-heading*(2*pi/period),bank,wing};
 }
+inline V townOwlPoint(Scene s,float t){s.time=t;return owlArc(s).p;}
 inline void bird(const Scene&s,std::vector<Draw>&out){
     auto l=skyLane(s.plate);if(l.right-l.left<60)return;
-    float offset=hash01(s.seed^934)*.31f;
-    double a=wrap(s.time/(19.0+3.2*offset)+offset,1)*2*pi;
-    float u=float(std::sin(a)),v=float(std::cos(a)),w=l.right-l.left;
-    float x=(l.right+l.left)*.5f+w*.46f*u,y=l.y+l.depth*v;
-    auto wing=wingCycle(s.time);float excursion=std::min(.65f,l.depth*.025f);
-    float depth=24-excursion*wing.lift;Draw d;d.group=Group::Wildlife;d.model=Snowy;d.shadow=false;
-    d.scale=l.y<30?.36f:w<200?.44f:.79f;
-    if(s.crossing){
-        float f=float(s.time/16.);float side=s.seed&1?1.f:-1.f;
-        x=640+side*(2*f-1)*760;y=l.y+.58f*l.depth*std::sin(f*2*pi+offset*9);
-    }
-    auto&p=d.pose;p.world=s.cam.at(x,y,depth);
-    V ahead=s.cam.at(x+w*.46f*v*.012f,y,24-excursion*wingCycle(s.time+.038).lift);
-    p.yaw=std::atan2(ahead.x-p.world.x,ahead.z-p.world.z);
-    if(s.crossing)p.yaw=((s.seed&1)?1.f:-1.f)*pi*.5f+.09f*v;
+    auto arc=owlArc(s);auto wing=arc.wing;
+    Draw d;d.group=Group::Wildlife;d.model=Snowy;d.shadow=false;
+    d.scale=s.plate==21?.79f:l.y<30?.36f:l.right-l.left<200?.44f:.79f;
+    auto&p=d.pose;p.world=arc.p;p.yaw=arc.yaw;
     float t=float(wrap(s.time,1000)),flap=std::sin(2*pi*2.18f*t+.8f);
     float glide=1-wing.beats;
-    p.world.y=s.cam.at(640,l.y,24).y+wing.lift*std::clamp(l.depth*.039f,.095f,.46f);
-    auto&j=rigs[Snowy];Rot bank=rz(.27f*u)*rx(.045f*v);
-    if(s.crossing&&s.plate==21){
-        float at=float(s.time);p.world=townOwlPoint(s,at);
-        V dir=townOwlPoint(s,at+.013f)-townOwlPoint(s,at-.013f);
-        p.yaw=std::atan2(dir.x,dir.z);d.scale=.79f;
-        bank=rz(.55f*gate(at,3.f,3.7f,8.25f,8.95f))*rx(-.12f*dir.y/std::max(.001f,len(dir)));
-    }
-    p.bones[0]=attach({}, {}, bank);p.bones[2]=attach(j[2],bank(j[2]),bank*ry(.12f*v));
+    auto&j=rigs[Snowy];Rot bank=rz(arc.bank)*rx(-.065f*wing.lift);
+    p.bones[0]=attach({}, {}, bank);p.bones[2]=attach(j[2],bank(j[2]),bank*ry(.07f*std::sin(.46f*t)));
     for(int k=0;k<2;k++){int i=3+k*3;float side=k?-1.f:1.f;
         Rot hum=bank*rz(side*(.14f+(1-glide)*.73f*flap));
         Rot feathers=hum*rz(side*(-.14f+(1-glide)*.46f*std::sin(2*pi*2.18f*t-.27f)));
@@ -617,15 +623,16 @@ inline void bird(const Scene&s,std::vector<Draw>&out){
 inline void yetiTopper(const Scene&s,std::vector<Draw>&out){fauna::topper(s,out);}
 // Separate from the guest lifetime: after the walker leaves, both stars
 // remain part of this postcard until the director cuts to a different one.
-inline void cathedralStars(const Scene&s,std::vector<Draw>&out){
-    if(s.plate!=4||s.story!=Story::Yeti||s.time<0)return;
+inline void forestStars(const Scene&s,std::vector<Draw>&out){
+    if(s.story!=Story::Yeti||s.time<0||(s.plate!=4&&(s.plate!=29||s.meadowCourt)))return;
     if(s.time>=fauna::forestSeated[1]){
-        for(int k=0;k<2;k++)out.push_back(fauna::forestStar(s.cam,k));
+        for(int k=0;k<2;k++)out.push_back(fauna::forestStar(s,k));
     }else{
-        auto d=fauna::walk(s,fauna::actor(s,fauna::groundLane(4),fauna::Walker,0));
+        auto d=fauna::walk(s,fauna::actor(s,fauna::groundLane(s.plate),fauna::Walker,0));
         fauna::placeStars(s,d,&out);
     }
 }
+inline void cathedralStars(const Scene&s,std::vector<Draw>&out){if(s.plate==4)forestStars(s,out);}
 
 inline void wildlife(const Scene&s,std::vector<Draw>&out) {
     using namespace fauna;
@@ -639,7 +646,7 @@ inline void wildlife(const Scene&s,std::vector<Draw>&out) {
     for(int k=0;k<family;k++){
         unsigned model=solo?Walker:bears?(k?Cub:Sow):(k?Calf:Hind);
         Draw d=walk(s,actor(s,l,model,k));
-        if(s.plate==4&&solo)placeStars(s,d,nullptr);
+        if(solo&&(s.plate==4||(s.plate==29&&!s.meadowCourt)))placeStars(s,d,nullptr);
         out.push_back(d);
     }
     if(!s.crossing&&nursery(s)&&family==3){size_t n=out.size();familyAct(s,out[n-3],out[n-2],out[n-1]);}

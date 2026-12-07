@@ -14,7 +14,7 @@ inline void checkShow(const std::filesystem::path& dir){
             kinds.insert(sim.now.card.story);sets.insert(sim.now.card.plate);seeds.insert(sim.now.card.seed);}
         sim.tick(.125);
     }
-    check(seeds.size()>115&&kinds.size()==22&&sets.size()==30,"Unbalanced four-hour route");
+    check(seeds.size()>115&&kinds.size()==23&&sets.size()==30,"Unbalanced four-hour route");
     log<<"Four-hour accelerated route: "<<seeds.size()<<" unique chapter seeds, "<<kinds.size()<<" activity classes, "<<sets.size()<<" plates.\n";
     checkVisitors(log);
     JourneyClock c(524);c.settingSeconds=10;c.tick(9.99);check(!c.fading,"Hold shortened");c.tick(.02);check(c.fading,"Missed automatic fade");
@@ -58,7 +58,7 @@ inline void checkShow(const std::filesystem::path& dir){
         {Story::Santa,11,4.97},{Story::Sleigh,5,23.1},{Story::Express,24,1.7},{Story::Market,25,19.46},
         {Story::Wreath,28,8.96},{Story::Cutter,26,.48},{Story::Sled,26,12},{Story::Nativity,4,6},
         {Story::Snowman,4,4.3},{Story::Owl,14,12},{Story::Lantern,11,13},{Story::Peek,21,4.7},
-        {Story::Gifts,11,7.8},{Story::Rink,13,15},{Story::Elves,22,128.2},{Story::Quiet,19,15},{Story::Pond,30,8.3},{Story::Village,31,12.85}}; 
+        {Story::Gifts,11,7.8},{Story::Rink,13,15},{Story::Elves,22,128.2},{Story::Quiet,19,15},{Story::Pond,30,8.3},{Story::Village,31,12.85},{Story::ShoreSkate,20,12.}};
     for(auto s:demos){
         Playing p{{s.story,s.photo,s.story==Story::Bears?23u:43u},s.t,0};
         game.postcard(p,128);game.ctx->CopyResource(game.final.tex.Get(),game.atmospheric.tex.Get());
@@ -156,6 +156,26 @@ inline void checkShow(const std::filesystem::path& dir){
     // Show the same live transition as the player, without a camera move,
     // black frame or artificial slowdown inside the performance.
     auto capture=[&](const Playing& p,const std::string& tag){game.postcard(p,128);game.ctx->CopyResource(game.final.tex.Get(),game.atmospheric.tex.Get());game.bmp(dir/(tag+".bmp"));};
+    for(auto card:std::array<Card,2>{{{Story::Village,31,43},{Story::Sled,26,43}}}){
+        unsigned seed=0;
+        while(seed<4096){auto v=visits({card.story,card.plate,0,seed,lensFor(card.plate)});
+            if(v.fire.z>0&&(card.plate==31||v.owl))break;++seed;}
+        check(seed<4096,"Missing eligible hill/yard fire or owl");card.seed=seed;
+        for(double t:{1.,arrivalStart(seed)+8.,24.,43.}){
+            std::string name=std::to_string(card.plate)+"-"+std::to_string(int(t*10));
+            game.backgroundLife=false;capture({card,t,0},"winter-off-"+name);
+            game.backgroundLife=true;capture({card,t,0},"winter-on-"+name);
+        }
+    }
+    game.backgroundLife=false;
+    for(int k=0;k<4;k++){
+        capture({{Story::Yeti,29,43},std::array<double,4>{4.5,10.7,24.8,46.}[k],0},"meadow-star-"+std::to_string(k));
+        int stars=0;for(auto& d:game.actorsHere)stars+=d.group==Group::Wildlife&&d.model==fauna::CrownStar;
+        check(stars==2,"Missing meadow stars");
+        capture({{Story::ShoreSkate,20,unsigned(k)},8.+3*k,0},"shore-ice-"+std::to_string(k));
+        capture({{Story::Quiet,20,unsigned(k)},8.+3*k,0},"shore-water-"+std::to_string(k));
+    }
+    for(int k=0;k<4;k++)capture({{Story::Express,24,43},3.+10*k,0},"depot-work-"+std::to_string(k));
     unsigned fireSeed=0;while(visits({Story::Elves,22,0,fireSeed,lensFor(22)}).fire.z<=0)++fireSeed;
     for(int k=0;k<2;k++){
         Playing p{{Story::Elves,22,fireSeed},20.+.43*k,0};
@@ -234,7 +254,7 @@ inline void checkShow(const std::filesystem::path& dir){
     const auto sky=example(Story::Quiet,12,Guest::None,true,false);
     unsigned roofSeed=0;while(!visits({Story::Quiet,21,0,roofSeed,lensFor(21)}).owl)++roofSeed;
     for(int k=0;k<=60;k++){
-        Playing p{{Story::Quiet,21,roofSeed},k/6.,0};
+        Playing p{{Story::Quiet,21,roofSeed},k*fauna::townFlightSeconds/60.,0};
         game.backgroundLife=false;capture(p,"roof-clear-"+std::to_string(k));
         game.backgroundLife=true;capture(p,"roof-owl-"+std::to_string(k));
     }
@@ -297,10 +317,10 @@ inline void checkShow(const std::filesystem::path& dir){
     for(int centis:{214,590,876})capture({{Story::Nativity,4,43},centis/100.,0},"lamb-"+std::to_string(centis));
     game.backgroundLife=true;
     const std::array<Demo,13> cuts{{
-        {Story::Gifts,11,23.},{Story::Market,25,20.2},{Story::Quiet,3,2.66},{Story::Snowballs,29,70.15},
-        {Story::Bears,23,19.09},{Story::Deer,4,forestStart+10.7},{Story::Deer,4,forestStart+24.8},{Story::Wreath,28,8.96},
-        {Story::Village,31,12.85},{Story::Nativity,4,5.9},{Story::Elves,22,workshop::visitStart(5)+2.5},{Story::Elves,22,workshop::showTime(176.5f)},
-        {Story::Quiet,21,5.1}}};
+        {Story::ShoreSkate,20,8.},{Story::Sled,26,8.},{Story::Yeti,29,9.3},{Story::Express,24,13.},
+        {Story::Bears,23,19.09},{Story::Yeti,29,23.7},{Story::Quiet,20,7.},{Story::Village,31,16.3},
+        {Story::Village,31,25.1},{Story::Village,31,33.2},{Story::Elves,22,workshop::visitStart(5)+2.5},{Story::Elves,22,workshop::showTime(176.5f)},
+        {Story::Quiet,21,8.}}};
     for(int n=0;n<36*int(cuts.size());n++){
         int k=n/36;int j=n%36;auto shot=cuts[k];
         auto shotSeed=[&](Demo d){return d.photo==3?10u:d.photo==23?23u:d.photo==22?fireSeed:d.photo==21?roofSeed:43u;};

@@ -6,7 +6,7 @@
 namespace winter {
 using namespace rink;
 inline uint32_t shuffleKey(uint32_t x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;return x^(x>>16);}
-enum class Story {Quiet,Bears,Deer,Snowballs,Yeti,Santa,Sleigh,Market,Wreath,Express,Cutter,Sled,Nativity,Owl,Snowman,Rink,Elves,Lantern,Peek,Gifts,Pond,Village};
+enum class Story {Quiet,Bears,Deer,Snowballs,Yeti,Santa,Sleigh,Market,Wreath,Express,Cutter,Sled,Nativity,Owl,Snowman,Rink,Elves,Lantern,Peek,Gifts,Pond,Village,ShoreSkate};
 enum class Group {Wildlife,Village,Cast,Workshop};
 struct Camera {
     float horizon=165,focal=1050,eye=2.15f;
@@ -17,9 +17,9 @@ struct Camera {
     }
     V project(V p)const{return {640+p.x*focal/(-p.z),horizon+(eye-p.y)*focal/(-p.z),-p.z};}
 };
-struct Scene {Story story=Story::Quiet;int plate=2;double time=0;uint32_t seed=0;Camera cam{};bool crossing=false;};
+struct Scene {Story story=Story::Quiet;int plate=2;double time=0;uint32_t seed=0;Camera cam{};bool crossing=false,meadowCourt=false;};
 inline constexpr double trailSeconds=40.;
-struct Draw {Group group=Group::Cast;unsigned model=0;Pose pose{};float scale=1,opacity=1;bool shadow=true;};
+struct Draw {Group group=Group::Cast;unsigned model=0;Pose pose{};float scale=1,opacity=1;bool shadow=true;unsigned member=0;};
 inline V flightAnchor(const Scene& s){
     double x=std::fmod(s.time,45.)*40.-270;float u=float((x+270)/1800.);
     // Clear the decorated treetop with the runners as well as the leading

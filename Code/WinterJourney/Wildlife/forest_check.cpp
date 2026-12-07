@@ -1,4 +1,4 @@
-#include "wildlife.hpp"
+#include "polar_wardrobe.hpp"
 #include "../visits.hpp"
 #include <cstdio>
 #include <cstring>
@@ -58,11 +58,11 @@ void measure(const Scene&s,const Draw&d,const ModelHull& hull,const PhotoTree&t,
         for(auto&v:hull.vertices){
             V p{};for(int j=0;j<4;j++)if(v.w[j]>0)p=p+d.pose.bones[v.b[j]](v.p)*v.w[j];
             p=d.pose.world+rot(p*d.scale);x.add(project(p));
-            bool placing=d.model==Walker&&s.plate==4;
+            bool placing=d.model==Walker&&(s.plate==4||(s.plate==29&&!s.meadowCourt));
             if(placing&&v.b[0]>=9&&v.b[0]<=14){
                 int k=(v.b[0]-9)/3;
-                if(s.time>=forestSeated[k]-2.97&&s.time<=forestSeated[k]+1.5&&
-                   p.y>cathedralLeader(t).y-.045f)continue;
+                if(t.model==(s.plate==4?2+k:1-k)&&s.time>=forestSeated[k]-2.97&&
+                   s.time<=forestSeated[k]+1.5&&p.y>photoLeader(t).y-.045f)continue;
             }
             plane.add(dot(p-t.pose.world,normal));
         }
@@ -72,15 +72,19 @@ void measure(const Scene&s,const Draw&d,const ModelHull& hull,const PhotoTree&t,
     else {++tally.cut;float intrusion=std::min(-plane.lo,plane.hi);
         if(intrusion>tally.worst){tally.worst=intrusion;tally.when=float(s.time);tally.model=d.model;}}
 }
-void checkPaths(bool soles){
-    auto hulls=readHulls();float maxArm=0,maxGrip=0,maxSeated=0,maxStep=0,maxStamp=0;
+void checkPaths(bool soles,bool meadowOnly){
+    auto hulls=readHulls();float maxArm=0,maxGrip=0,maxSeated=0,maxStep=0,maxStamp=0,minHearth=100;
+    float reachWhen=0,hearthWhen=0;int reachPlate=0,reachHand=0;bool hearthGuest=false;
     for(int n:{2,4,29})for(bool cross:{false,true})for(auto species:{Story::Deer,Story::Yeti}){
+        if(meadowOnly&&(n!=29||species!=Story::Yeti))continue;
         int layouts=n==29&&cross?2:1;
         for(int layout=0;layout<layouts;layout++){
-            Scene s{species,n,0,0,camera(n),cross},host=s;if(layout)host.story=Story::Snowballs;
+            Scene s{species,n,0,0,camera(n),cross,layout!=0},host=s;if(layout)host.story=Story::Snowballs;
             std::vector<PhotoTree> trees;photoTrees(host,true,false,trees);PlaneCheck tally[2];
             for(unsigned seed:{0u,23u,43u}){
-                s.seed=seed;V old[2]{};int rate=n==4?60:30,frames=((!cross&&n!=4)?90:40)*rate;
+                s.seed=seed;V old[2]{};
+                int rate=n==4||(n==29&&species==Story::Yeti)?60:30;
+                int frames=(!cross&&n!=4?(n==29&&species==Story::Yeti?110:90):40)*rate;
                 for(int i=0;i<=frames;i++){
                     s.time=double(i)/rate;std::vector<Draw> d;wildlife(s,d);
                     for(auto&a:d){
@@ -93,6 +97,12 @@ void checkPaths(bool soles){
                                 V toe{.04f,0,.15f};
                                 maxStamp=std::max(maxStamp,len(site(a,b,pad+toe)-
                                     (foot.sole+ry(foot.yaw)(toe*a.scale))));
+                                if(n==29&&!layout)for(V hearth:{V{1043,451,0},V{230,457,0}})
+                                    for(float z:{-.10f,.22f})for(float x:{-.11f,.11f}){
+                                        auto xy=s.cam.project(site(a,b,pad+V{x,0,z}));
+                                        float separation=std::hypot((xy.x-hearth.x)/49,(xy.y-hearth.y)/10);
+                                        if(separation<minHearth){minHearth=separation;hearthWhen=float(s.time);hearthGuest=cross;}
+                                    }
                             }
                         }
                         if(cross&&(i==0||i==frames)){
@@ -112,15 +122,19 @@ void checkPaths(bool soles){
                             }
                         }
                     }
-                    if(n!=4||species!=Story::Yeti)continue;
-                    auto&a=d[0];std::vector<Draw> stars;cathedralStars(s,stars);
+                    if(species!=Story::Yeti)continue;
+                    auto&a=d[0];std::vector<Draw> stars;forestStars(s,stars);
+                    if(n==2||layout){require(stars.empty(),"protect one-tree cabin and occupied court");continue;}
                     require(stars.size()==2,"two props throughout visit");
                     for(int k=0;k<2;k++){
                         auto&star=stars[k];int shoulder=9+3*k;
-                        for(int j=shoulder+1;j<=shoulder+2;j++)maxArm=std::max(maxArm,
-                            len(site(a,j,rigs[Walker][j])-site(a,j-1,rigs[Walker][j])));
+                        for(int j=shoulder+1;j<=shoulder+2;j++){
+                            float gap=len(site(a,j,rigs[Walker][j])-site(a,j-1,rigs[Walker][j]));
+                            if(gap>maxArm){maxArm=gap;reachWhen=float(s.time);reachPlate=n;reachHand=k;}
+                        }
                         if(s.time<=forestSeated[k]+.2)maxGrip=std::max(maxGrip,len(site(star,0,forestStemGrip)-site(a,shoulder+2,forestGrip(k))));
-                        if(s.time>=forestSeated[k])maxSeated=std::max(maxSeated,len(star.pose.world-forestStar(s.cam,k).pose.world));
+                        if(s.time>=forestSeated[k])maxSeated=std::max(maxSeated,
+                            len(star.pose.world+V{0,.020f,0}-photoLeader(trees[1-k])));
                         if(i)maxStep=std::max(maxStep,len(star.pose.world-old[k]));old[k]=star.pose.world;
                     }
                 }
@@ -132,9 +146,12 @@ void checkPaths(bool soles){
             }
         }
     }
-    if(!soles)std::printf("Star arms join %.6f grip %.6f socket %.6f max 60Hz delta %.5f planted toe vs stamp %.6f\n",maxArm,maxGrip,maxSeated,maxStep,maxStamp);
+    if(!soles)std::printf("Star arms join %.6f (plate %d hand %d at %.2fs), grip %.6f socket %.6f max 60Hz delta %.5f planted toe vs stamp %.6f\n",maxArm,reachPlate,reachHand,reachWhen,maxGrip,maxSeated,maxStep,maxStamp);
     require(maxArm<.002f&&maxGrip<.0002f&&maxSeated<.0002f&&maxStep<.12f,"unbroken links, hand registration, seating");
     require(maxStamp<.0001f,"native oriented stamp vs skinned sole");
+    if(!soles)std::printf("Meadow planted toe/heel envelope vs either optional hearth: %.2f fire-ring radii at %.2fs (%s)\n",
+        minHearth,hearthWhen,hearthGuest?"guest":"primary");
+    require(minHearth>1.f,"plantar envelope enters optional hearth");
 }
 }
 int main(int argc,char**argv){
@@ -145,19 +162,23 @@ int main(int argc,char**argv){
                 std::printf("CARD %d %u %.8g %.8g %.8g %.8g %.8g\n",n,t.model,p.x,p.y,p.z,t.pose.yaw,t.scale);}
         }return 0;
     }
-    if(argc==6&&(!std::strcmp(argv[1],"--pose")||!std::strcmp(argv[1],"--visit-pose"))){
-        int n=std::atoi(argv[2]);Scene s{Story::Yeti,n,std::atof(argv[3]),23,camera(n),std::atoi(argv[4])!=0};
+    if((argc==6||argc==7)&&(!std::strcmp(argv[1],"--pose")||!std::strcmp(argv[1],"--visit-pose"))){
+        int n=std::atoi(argv[2]);Scene s{Story::Yeti,n,std::atof(argv[3]),argc==7?unsigned(std::atoi(argv[6])):23u,camera(n),std::atoi(argv[4])!=0};
         if(std::atoi(argv[5]))s.story=Story::Deer;
         std::vector<Draw> d;
         if(!std::strcmp(argv[1],"--visit-pose")){
-            Scene host=s;host.story=Story::Deer;host.crossing=false;host.time+=arrivalStart(s.seed);wildlife(host,d);
+            Scene host=s;host.story=n==29?Story::Bears:Story::Deer;host.crossing=false;host.time+=arrivalStart(s.seed);wildlife(host,d);
         }
-        if(!s.crossing||s.time<trailSeconds)wildlife(s,d);cathedralStars(s,d);
+        if(!s.crossing||s.time<trailSeconds)wildlife(s,d);forestStars(s,d);
         for(auto&a:d){
             auto vec=[](V v){std::printf(" %.9g %.9g %.9g",v.x,v.y,v.z);};
-            std::printf("%u %.9g %.9g",a.model,a.scale,a.pose.yaw);vec(a.pose.world);
+            std::printf("%u %.9g %.9g",wardrobeModel(a,d),a.scale,a.pose.yaw);vec(a.pose.world);
             for(auto&b:a.pose.bones){vec(b.r.x);vec(b.r.y);vec(b.r.z);vec(b.offset);}std::puts("");
         }return 0;
     }
-    checkPaths(argc>1&&!std::strcmp(argv[1],"--soles"));return fails?1:0;
+    for(auto scene:std::array<Scene,5>{{{Story::Yeti,29,-.001},{Story::Bears,29,60},
+        {Story::Snowballs,29,60},{Story::Quiet,29,60},{Story::Yeti,22,60}}}){
+        std::vector<Draw> d;forestStars(scene,d);require(d.empty(),"no stars before call, after cut, or on another act");
+    }
+    checkPaths(argc>1&&!std::strcmp(argv[1],"--soles"),argc>1&&!std::strcmp(argv[1],"--meadow"));return fails?1:0;
 }

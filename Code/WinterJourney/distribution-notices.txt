@@ -1,0 +1,270 @@
+Winter Postcards 1.4.3 - distribution notices
+
+Source and individual credits: https://github.com/BigSamYork/Winter-Postcards/tree/v1.4.3
+
+MIT License
+
+Copyright (c) 2026 BigSamYork
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+# Asset notices
+
+The repository's MIT license applies to the original software source, not to the underlying photographs, illustrations, textures, character assets, or other media in an executable, preview, or study image.
+
+- **Park artwork and photographic composites:** Distributed with permission in the finished Winter Postcards show and previews. No separate MIT or public-domain license is granted here for those images or composites.
+- **MakeHuman core assets:** The human rigs, skin, clothing, and hair are adapted from CC0 system assets. See the [MakeHuman license statement](https://static.makehumancommunity.org/about/license.html).
+- **Claudia:** The [character gallery](https://claudia.gallery/claudia/) informed the facial features. The winter model uses independently sculpted CC0 geometry, locally adapted iris and skin textures, and original freckles. No still, face scan, music or video from the gallery is distributed. No affiliation or endorsement is implied.
+- **Nativity shelter:** The log posts and roof use photographic samples from Simon Mumenthaler's *Klosters Parsenn resort* and Cbaile19's *Chatham Village*, both CC0. See the [timber credits](credits/Timber-Credits.txt) for the sources and modifications.
+- **Evergreen Station and Superior Shore:** The new station architecture and decorations are original; the log surface samples use the same credited *Klosters Parsenn resort* timber. Frozen Superior Shore is an authorized finished composite using the show's existing shore and ice materials; it is not a new license for the underlying photographs.
+- **Location photography, snow, and horse coat:** Attribution, public-domain/CC0 sources, modifications, and the BLM horse coat's CC BY 2.0 credit are detailed in [Village credits](credits/Village-Credits.txt), [Lantern Village credits](credits/Lantern-Village-Credits.txt), and [Wildlife credits](credits/Wildlife-Credits.txt). These credits do not assert that a finished composite is public domain.
+- **Study references:** References used to understand gait or fur are identified in the studies and credits. Referenced third-party polar bear photographs are not included. Typography in the finished scene is rasterized; no commercial font files are distributed.
+
+Keep the accompanying credits and notices with redistributed copies. Nothing in this notice restricts rights already granted under a third-party license or in a public-domain work. No affiliation or endorsement by the credited organizations is implied.
+
+
+31 / Lantern Village — photographic and motion credits
+
+A fictional blue-hour common. It is not a photograph of a single real place.
+Both primary photographs were made with real cameras and are dedicated to the
+public domain. No Mountain Avenue imagery, generative service, or remote input
+upload was used. No assertion of public-domain status for the finished collage
+or for other project material.
+
+Brick cottages, windows, New Year's snow, hedges and bare trees:
+Cbaile19, "Chatham Village, 2001-01-01, 01", Pittsburgh, 1 January 2001.
+Own work, explicitly CC0 1.0. Art/Chatham.jpg preserves the 3840-pixel Commons
+distribution; the original was scanned at 5628 x 3823.
+https://commons.wikimedia.org/wiki/File:Chatham_Village,_2001-01-01,_01.jpg
+https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Chatham_Village%2C_2001-01-01%2C_01.jpg/3840px-Chatham_Village%2C_2001-01-01%2C_01.jpg
+
+Timber workshop, chimney pot, fence, snow lip and distant mountain shoulder:
+Simon Mumenthaler, "Klosters Parsenn resort", Klosters, Switzerland,
+31 January 2017. Published to Unsplash BEFORE its 5 June 2017 license change.
+The archived listing and Commons file page document the original CC0 1.0
+dedication; this is not a claim that modern Unsplash images are CC0.
+Art/Parsenn.jpg preserves the 3840-pixel Commons distribution of this photograph.
+https://commons.wikimedia.org/wiki/File:Klosters_Parsenn_resort_(Unsplash).jpg
+https://web.archive.org/web/20170428181920/https://unsplash.com/photos/LRnfFgKdVSI
+https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Klosters_Parsenn_resort_%28Unsplash%29.jpg/3840px-Klosters_Parsenn_resort_%28Unsplash%29.jpg
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Winter road surface: an off-water, snow-only patch of local project photo
+22-Glacier-Alpenglow-Clearing. Glacier National Park / U.S. National Park
+Service, "Winter Ice on Lake McDonald", 10 February 2019. Public domain.
+https://commons.wikimedia.org/wiki/File:Winter_Ice_on_Lake_McDonald_(48490408802).jpg
+https://www.flickr.com/photos/glaciernps/48490408802
+Two illuminated spruce silhouettes: separate trees from the local project
+04-Cathedral-Valley (Park1.png). Wreath/bow: a matted detail from local
+10-Wreath-Cabin (Park2.png). See Photos/Park-Plates-1/Catalog.json. Their
+existing project rights are unchanged; these two donors are NOT asserted CC0.
+Art/inputs.json fingerprints every input actually used by the composite.
+
+Cast IDs 5, 6 and 7 use the existing Cast/Build/cast.pak bindings, adapted
+from MakeHuman's CC0 core geometry, face/skin and clothing, via RibbonRink
+and WinterJourney/Cast. Their knitwear, winter soles, the suspended brass
+lantern (10), and wrapped parcel (16) are existing project-authored assets.
+No separate geometry pack, renderer, or third-party animation is included.
+https://static.makehumancommunity.org/about/license.html
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+
+Original work for this card: the spatial composition, mattes, blue-hour and
+snow grades, window and catenary lighting, stage blocking, hand-to-hand
+animation, wind-advected chimney wisps and passing window occupant.
+
+
+Nativity shelter 12 / photographic timber
+
+The two source photographs already live in NorthVillage\Art. Both are CC0
+1.0; neither is a downloaded bark tile, a generated imitation of a photo,
+nor an image of someone else's game. No source was uploaded or modified.
+The SHA-256 checks and exact native-pixel samples are in shelter.py.
+
+Simon Mumenthaler, "Klosters Parsenn resort", Klosters, Switzerland,
+31 January 2017. Parsenn.jpg (3840 x 2563). Originally published under CC0
+before the Unsplash licence change; provenance and archived listing:
+https://commons.wikimedia.org/wiki/File:Klosters_Parsenn_resort_(Unsplash).jpg
+https://web.archive.org/web/20170428181920/https://unsplash.com/photos/LRnfFgKdVSI
+The two weathered horizontal log faces above the window were cropped at
+(2284,1108)-(3040,1143) and (2230,1158)-(3010,1186), then stood upright.
+The left outbuilding supplies three separate saw-cut board faces for the
+bare roof, not the snow or rafters of the photographed cabin.
+
+Cbaile19, "Chatham Village, 2001-01-01, 01", Pittsburgh, 1 January 2001;
+photographer's own work, explicitly CC0. Chatham.jpg (3840 x 2608).
+https://commons.wikimedia.org/wiki/File:Chatham_Village,_2001-01-01,_01.jpg
+The narrow leaning strip inside the central foreground trunk in rows
+1670-2320 supplies the bark, not its branches, snow or the building behind.
+
+The crops are rectified, locally de-lit, warm-graded and blended around a
+cylinder UV seam. Registered relief is derived from the same real pixels;
+it is not a measured normal scan. Alternate post meridians turn different
+knots toward the audience. No texture is projected onto a plate.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+
+VILLAGE / ART AND PHOTOGRAPHIC PROVENANCE
+
+These fictional settings are new local photographic composites, not documentary
+photographs of a real market, railway station, or railway in a national park.
+The complete plates are NOT represented as public-domain photographs. No local
+image or asset was uploaded to construct or verify this module.
+
+24. Evergreen Station. Reframed, reversed forest from local Park Plates 1
+02-Blue-Hour-Clearing (Park05.png); depot building manually matted from
+03-Lantern-Court (Park06.png). Ground shadow and relit photographic snow.
+25. Lantern Market. Reframed 11-Mountain-Avenue (Park271.png). A perspective
+and luminance composite replaces the exposed street with local-lit packed snow;
+shops, streetlights, mountain and kerbs originate in the project photograph.
+26. Cutter Lane. Reversed 04-Cathedral-Valley (Park1.png); its original
+Christmas trees and canyon remain. The former foreground terrace survives only
+on the untouched bottom layer of Artwork/26-Cutter-Lane.xcf. A horizontal
+perspective transform of snow from Cathedral Valley itself replaces the cliff;
+a second feathered exposure returns light to the nearer snow. Both mattes,
+the original plate, and the hidden placement guide are editable in the XCF.
+28. Wreath Door. Local 10-Wreath-Cabin (Park2.png) is unchanged in its library.
+New plate reconstructs only the upper part of its real door by sampling clear
+glass, muntins, header and stiles from that same frame; mask marks the threshold.
+The donor project plates originate in the project's Park-Plates-1/Catalog.json;
+that catalog records the input hashes. Build/plate-inputs.json additionally
+identifies the exact prepared donor files. No new rights are asserted in them.
+
+Real foreground snow for 24, 25 and the original base of 26 comes from the snow-only terrace in local
+22-Glacier-Alpenglow-Clearing, NOT its lake, buildings or mountains. The terrace
+was built from Glacier National Park / National Park Service, "Winter Ice on
+Lake McDonald", February 10, 2019, GlacierNPS Flickr photo 48490408802.
+The file page identifies the photographer and the U.S. National Park Service
+public-domain status; its Flickr license review confirmed the Public Domain Mark.
+https://commons.wikimedia.org/wiki/File:Winter_Ice_on_Lake_McDonald_(48490408802).jpg
+https://www.flickr.com/photos/glaciernps/48490408802
+Reference original SHA-256, from local Park-Plates-1/Glacier-Staging.json:
+bc000a3117ac93257700e1c286d3411586edfb630175d0c257c4172055e30253
+No National Park Service endorsement implied.
+
+People: re-used offline RibbonRink/Build/rink.pak, SHA-256
+0dd12c4b7214f67c1ea0bae559556d94b0cab321acb767f5a3999fec6773b82c.
+MakeHuman CC0 core anatomical geometry, skin photographs/atlases, clothing,
+eyes, hair, eyebrows and weights, adapted via the project's Ribbon Rink cast.
+Project-authored fitted boots/cowl and knit headwear also derive from that
+cast. Skate blades and struts are excluded. This module remaps the materials,
+uses winter soles, derives fingertip contact landmarks and adds a separately
+proportioned child mesh with knitted cap. No legacy billboard sprites are used.
+https://static.makehumancommunity.org/about/license.html
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+
+Equine motion reference: Eadweard Muybridge, Animal Locomotion, plate 567
+(1887), "A horse walking, pulling something", Wellcome Collection 2010692i,
+Public Domain Mark. Artwork/Muybridge-567.jpg is a reference print, not a game
+sprite. The harnessed horse keeps support through the whole observed walk;
+the carpus advances as the cannon folds back, the hind hock folds the other
+way and the poll moves much less than the recovering hoof. The production
+motion is an independent analytic interpretation, not extracted marker data.
+https://wellcomecollection.org/works/cbrm7j49
+https://iiif.wellcomecollection.org/image/B20106920.JP2/full/1100,/0/default.jpg
+
+Equine coat: BLM Nevada, "Bay Horse", 17 August 2021. Credit: Bureau of
+Land Management / Nevada. Commons identifies the government work as US public
+domain; Flickr lists CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/).
+No endorsement implied. Original SHA-256:
+67509ea416468aca10c885ca23e4df3a8fc6c1b511ca27a42fc2a036e724142f
+https://www.flickr.com/photos/blmnevada/51440887740
+https://commons.wikimedia.org/wiki/File:Bay_Horse_(51440887740).jpg
+Artwork/bay-flank.png is a resampled coat-only crop, dock to brisket.
+horsehair.py redistributes its photographic tonal/nap pattern by girth,
+removes part of the source lighting and grades the albedo/normal by body
+region. The mane, forelock, tail and geometry are original, not cutouts.
+
+Original for this module: locomotive and mechanical rig, cast-iron/mahogany
+coachwork, equine geometry/harness, carriage, toboggan, stage fixtures, market
+goods, fir wreath, procedural albedo and normal maps, seasonal sign designs,
+smoke texture, staging and poses. Signs are original fictional names in raster
+lettering rendered locally with Georgia; no font files are redistributed.
+
+1.4.2 wardrobe: TrailHanger (35), not the railway DriverActor (27), wears
+the bespoke bright-red trail shell. Its insulated black overtrousers follow
+the connected trousers island of the credited CC0 cast and add transferred
+leg weights, room over knees/boots, a lowered hem, folds, knee reinforcement,
+ankle scuff guards and original ripstop fabric. No third-party clothing
+texture, logo, animation, or new person was imported.
+
+
+23 Arctic Shore | photographic composite
+========================================
+This is a scenic composite, not a documentary photograph of a single
+location. The Arctic Ocean sea ice across the middle is an actual Arctic
+photograph. The warm horizon and foreground relief use other polar photographs.
+
+Source\alligator.jpg
+  "Alligator Ice" (12 August 2009), Arctic Ocean.
+  Patrick Kelley, U.S. Coast Guard; published by the U.S. Geological Survey.
+  Source: https://www.flickr.com/photos/usgeologicalsurvey/4370258427/
+  Rights: CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
+  Verified file: https://commons.wikimedia.org/wiki/File:Alligator_Ice_(4370258427).jpg
+  SHA256 279e5c54540880fcf3ca7a7750a45ff137265e445289e5a544d2a4117aa137d1
+  Cropped, perspective-compressed and colour matched for the floes and lead.
+
+Source\ross-noaa.jpg
+  "Open water within the sea ice pack", NOAA Corps Collection, corp2537.
+  Michael Van Woert, NOAA NESDIS/ORA; Ross Sea, Antarctica, January 1999.
+  Rights: U.S. federal public-domain work, PD-USGov-NOAA.
+  Verified file: https://commons.wikimedia.org/wiki/File:Open_water_within_the_sea_ice_pack._-_NOAA.jpg
+  SHA256 779bcaba5b818367bc494b31d534ab39aa5eac36b4a4b6a046fa8bab6c313e25
+  Leveled and cropped for the dusk sky, sun and distant pack.
+
+Source\sastrugi1.png
+  "Sastrugi 1", Herbert George Ponting (1870-1935), 21 February 1911.
+  Published in Scott's Last Expedition. Public domain in the United States
+  (published before 1931) and life-plus-70 jurisdictions.
+  Verified file: https://commons.wikimedia.org/wiki/File:Sastrugi_1_(Scott%27s_Last_Expedition).png
+  Rights record: https://creativecommons.org/publicdomain/mark/1.0/
+  SHA256 8f88664d367e2a52bbcce5268e4ed32feffb44c211833612798bff07d9042203
+  Cropped, toned and graded to make the near wind-carved snowbank.
+
+No endorsement by a photographer or agency is implied. The original source
+files are bundled for reproducible offline compositing. The near wet rim
+comes from Kelley's Arctic photograph: Ponting's wind ridges blend onto its
+existing snowy tongues, leaving their slush, edge relief and narrow water
+openings visible. The selection matte and placement were authored here. Existing
+Cathedral Valley and other full player photos are not redistributed by this module.
+
+All animal meshes, fur locks, antlers, hooves, articulated wings, tack, cap,
+material colour/normal textures, animation and rig code were authored in this
+module. No stock character meshes, game assets, animal cutouts, or third-party
+animal textures are embedded in wildlife.pak.
+
+1.3 woodland cards: four selected local photographic trees; no new external
+images or generated stock trees. Park-Plates-1\Backgrounds native masters:
+  02-Blue-Hour-Clearing.png (cabin; original Park05, also cropped to print 29)
+  SHA256 ecdac52b049075d4b0f753cd92bb3b3724271d3a3b2aaa276fde3c04cb6d30f3
+  04-Cathedral-Valley.png (both lit conifers are from the Cathedral clearing)
+  SHA256 e7c89564fa016b5d8520210e661771aefbd1a15289d9644534f008165ab3c47a
+The isolated boughs, snow bases, alpha stencils and card geometry were prepared
+here for the local player; the existing Park Plates terms still apply.
+
+1.4 polar coat reference (visual study only; photographs NOT embedded):
+US Fish & Wildlife Service, polar bear species profile, adult and young bear
+in Arctic National Wildlife Refuge (banner photograph):
+https://www.fws.gov/species/polar-bear-ursus-maritimus
+Polar Bears International, "Adaptations and Characteristics", two-layer coat:
+https://polarbearsinternational.org/polar-bears/polar-bear-facts/adaptations-characteristics/
+The photographed bodies retain broad ivory-lit planes, short facial hair,
+fine directional edges and darker, cooler undersides; they do not have rows
+of scalloped white locks. The revised coat textures, guard fibres and shader
+are original, generated for these rigs; neither photograph was traced or sampled.

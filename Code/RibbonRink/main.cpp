@@ -17,7 +17,7 @@ namespace {
 using Player=winter::Journey;
 Player* activeShow=nullptr;
 constexpr auto caption=L"Christmas Lantern II - Winter Postcards";
-constexpr auto details=L"Winter Postcards 1.4.2 | Christmas Lantern II\n\nRight Arrow or Space: fade. N or Page Down: cut.\nB: call polar bears. Y: call the yeti. P or Pause/Break: pause/resume.\n1-9: 10-90 second hold. 0: 60-120 seconds. A: original timing.\nG: garage framing. Esc: exit.";
+constexpr auto details=L"Winter Postcards 1.4.3 | Christmas Lantern II\n\nRight Arrow or Space: fade. N or Page Down: cut.\nB: call polar bears. Y: call the yeti. P or Pause/Break: pause/resume.\n1-9: 10-90 second hold. 0: 60-120 seconds. A: original timing.\nG: garage framing. Esc: exit.\n\nCredits and MIT software license: github.com/BigSamYork/Winter-Postcards";
 constexpr auto errorTitle="Christmas Lantern II - Winter Postcards";
 #elif defined(GLACIER_ELVES)
 using Player=workshop::Glacier;

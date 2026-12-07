@@ -1,17 +1,20 @@
 inline constexpr float forestSeated[]={10.7f,24.8f};
 inline constexpr V forestStemGrip{0,.100f,0};
-inline Draw forestStar(const Camera& cam,int hand){
-    auto tree=cathedralTree(cam,hand);
+inline Draw forestStarOn(const PhotoTree& tree){
     Draw star;star.group=Group::Wildlife;star.model=CrownStar;star.shadow=false;star.scale=1.12f;
     // The conical spring slips over the real photographed leader.
-    star.pose.world=cathedralLeader(tree)-V{0,.020f,0};star.pose.yaw=tree.pose.yaw;
+    star.pose.world=photoLeader(tree)-V{0,.020f,0};star.pose.yaw=tree.pose.yaw;
     return star;
+}
+inline Draw forestStar(const Camera& cam,int hand){return forestStarOn(cathedralTree(cam,hand));}
+inline Draw forestStar(const Scene&s,int hand){
+    return s.plate==29?forestStarOn(meadowTree(s.cam,hand,s.meadowCourt)):forestStar(s.cam,hand);
 }
 inline V forestGrip(int hand){return {hand?-palmGrip.x:palmGrip.x,palmGrip.y,palmGrip.z};}
 inline void placeStars(const Scene&s,Draw& d,std::vector<Draw>* props){
     auto& p=d.pose;auto& j=rigs[Walker];float t=float(s.time);
     for(int k=0;k<2;k++){
-        Draw star=forestStar(s.cam,k);
+        Draw star=forestStar(s,k);
         int i=9+k*3;float at=forestSeated[k],side=k?-1.f:1.f;
         float lift=ease((t-(at-2.95f))/2.22f),seat=ease((t-(at-.73f))/.73f);
         float release=ease((t-at-.22f)/1.23f);
@@ -21,6 +24,8 @@ inline void placeStars(const Scene&s,Draw& d,std::vector<Draw>* props){
             V approach=ry(star.pose.yaw-p.yaw)({0,0,k?-1.f:1.f});
             V tangent=ry(star.pose.yaw-p.yaw)({1,0,0});
             V src=unit(grip-w),forward=unit(k?approach-tangent*.72f+V{0,-.20f,0}:approach+V{0,-.55f,0});
+            if(k&&s.plate==29&&s.crossing)
+                forward=unit(approach*.65f-tangent+V{0,.72f,0});
             Rot palm=aim(carryPalm(src),unit(mix(carryPalm(src),forward,lift)))*carryPalm;
             palm=aim(palm(src),unit(mix(palm(src),old(src),release)))*palm;
             V carry=h+V{side*.13f,-.38f,.29f};

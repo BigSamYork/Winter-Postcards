@@ -17,10 +17,10 @@ void load(){
     char magic[8];read(magic,8);need(std::string(magic,8)=="WINTER01","pack header");
     for(unsigned n=u();n--;){unsigned bytes=u();f.seekg(bytes,std::ios::cur);}
     const auto rigs=std::size(town::joints);
-    models.resize(u());need(models.size()==rigs+2,"expected base rigs and two Claudia garments");
+    models.resize(u());need(models.size()==rigs+3,"expected base rigs, two garments and a buildable snowman");
     for(unsigned k=0;k<models.size();k++){
         Bind b;read(b.data(),19);
-        for(unsigned i=0;i<19;i++)need(len(b[i]-town::joints[k<rigs?k:town::Claudia][i])<.000001f,"stale packed bind");
+        for(unsigned i=0;i<19;i++)need(len(b[i]-(k==30?V{}:town::joints[k<rigs?k:town::Claudia][i]))<.000001f,"stale packed bind");
         for(unsigned n=u();n--;){
             unsigned nv=u(),ni=u();u();u();unsigned kind=u();std::vector<Vertex> v(nv);read(v.data(),nv);
             std::vector<unsigned> ids(ni);read(ids.data(),ni);std::sort(ids.begin(),ids.end());

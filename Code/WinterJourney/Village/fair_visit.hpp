@@ -62,7 +62,7 @@ inline Customer customer(const Scene& s,V c,const FairRound& r,int i){
     path.yaw=faceTurn(path.yaw,outYaw,turn);
     path.road(t,sale+7.13f,end,outbound,false,outbound.yaw(outbound.total));
     float gait=path.distance+.055f*(r.key%11)+.16f*i;
-    Draw d=actor(r.model(i),path.pos,path.yaw,{0,-.071f+.012f*path.stride*std::cos(gait*11.64f),0},
+    Draw d=actor(r.model(i),path.pos,path.yaw,{0,-.071f+.0055f*path.stride*std::cos(gait*11.64f),0},
                  .052f,.05f*std::sin(t*.72f+i),t);
     walking(d,gait,path.stride);
     return {d,t-sale,start,end};

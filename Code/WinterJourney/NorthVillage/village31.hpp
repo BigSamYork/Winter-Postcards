@@ -33,7 +33,7 @@ inline Rig walk(unsigned id,float t,float size,float period,Route route,float no
     float arm=std::sin(2*pi*t/period)*speed;
     Rig r(id,p.p,p.yaw,size);
     V l=r.local(town::step(route,t,0,period,.091f*size)),rr=r.local(town::step(route,t,1,period,.091f*size));
-    r.begin(l,rr,.037f,.03f+.047f*speed,.065f*arm,look-.05f*arm,nod,.67f*arm);
+    r.begin(l,rr,.037f,.03f+.047f*speed,.065f*arm,look-.05f*arm,nod,.67f*arm,true);
     float beat=town::walkBeat(t,period,speed);
     r.palm(0,r.walkHand(0,beat));r.palm(1,r.walkHand(1,beat));
     return r;
@@ -42,7 +42,7 @@ inline Rig resident(const Scene& s,int who,float t){
     float beat=phase(t,26.f),greet=span(beat,who?9.f:7.8f,who?9.7f:8.7f)*(1-span(beat,who?10.2f:9.4f,who?11.1f:10.4f));
     float reach=span(beat,10.15f,11.95f)*(1-span(beat,13.72f,15.10f));
     auto route=[&](float at){return road(s.cam,who,at);};
-    Rig r=walk(who?town::Claudia:6,t,1.f,who?1.12f:1.04f,route,.04f+.12f*reach+.11f*greet,
+    Rig r=walk(who?town::Claudia:6,t,1.f,who?.91f:.90f,route,.04f+.12f*reach+.11f*greet,
                .18f*std::sin((2*pi/17.f)*t+who)*(.4f+.6f*greet));
     const int hand=who?0:1,free=1-hand;
     bool carrying=((int(std::floor(t/26))+(beat>=12.85f))&1)==who;

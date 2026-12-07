@@ -85,12 +85,12 @@ inline Draw seated(unsigned id,V p,float yaw,float seat,float deck,float lean,fl
     }
     return d;
 }
-inline void walking(Draw& d,float distance,float strength){
+inline void walking(Draw& d,float distance,float strength,float bootLift=.052f){
     const auto& j=bind(d.model);
     for(int k=0;k<2;k++){
         float u=phase(distance/1.08f+k*.5,1),sw=sat((u-.56f)/.44f),arc=std::sin(pi*sw);
         float off=1.08f*(.28f-u+ease(sw));float z=.058f+off*strength;
-        sole(d,k,{k?-.135f:.135f,strength*.123f*arc*arc,z},rx(-.18f*arc*strength));
+        sole(d,k,{k?-.135f:.135f,strength*bootLift*arc*arc,z},rx(-.14f*arc*strength));
         int b=6+6*k;V shoulder=d.pose.bones[1](j[b]);
         float reach=len(j[b]-j[b+1])+len(j[b+1]-j[b+2])+len(grips[bodyRig(d.model)-Clerk][k]-j[b+2]);
         arm(d,k,shoulder+V{(k?-1.f:1.f)*.096f,-.935f*reach,.042f-off*.27f*strength});
@@ -219,7 +219,7 @@ inline void doorScene(const Scene& s,std::vector<Draw>& o){
     float travel=len(inDir)*arrival,approaching=t<0?std::min(1.f,-t/.55f):0;
     float yaw=mix(std::atan2(inDir.x,inDir.z),2.22f,beat(t,-1.05f,-.05f));
     Draw d=actor(TrailHanger,mix(origin,start,arrival)+delta*away+heading*distance,mix(yaw,exitYaw,pivot),
-                 {0,-.060f+.015f*stride*std::cos(distance*11.64f),0},
+                 {0,-.060f+.006f*stride*std::cos(distance*11.64f),0},
                  .055f+.055f*up*(1-pivot),(.06f+.46f*away)*(1-pivot),t);
     if(t<0){
         walking(d,travel,approaching);
@@ -374,7 +374,7 @@ inline void flatSled(std::vector<Draw>& o,V walker,float distance,float t,int ha
     float theta=2*pi*distance/1.08f,load=.5f+.5f*std::sin(2*theta-.61f);
     Draw adult=actor(village_art::Guest,walker,pi*.5f,{0,-.091f+.011f*std::cos(2*theta),0},
                      .13f+.040f*load,-.13f*std::cos(theta*.5f),t);
-    walking(adult,distance,1);
+    walking(adult,distance,1,.123f); // High steps when hauling a loaded sled through snow.
     arm(adult,hand,{hand?-.245f:.245f,.904f+.021f*load,-.201f-.028f*load});
     o.push_back(adult);
     // The walker drives the sled, not vice versa. Eight equal-length links

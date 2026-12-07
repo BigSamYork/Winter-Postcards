@@ -15,9 +15,13 @@ struct Rig{
     Rig(unsigned model,V pos,float angle,float sz=1):id(model),scale(sz){pose.world=pos;pose.yaw=angle;}
     V world(V q)const{return pose.world+ry(pose.yaw)(q*scale);}
     V local(V p)const{return ry(-pose.yaw)(p-pose.world)*(1/scale);}
-    void begin(V left,V right,float squat,float lean,float twist,float look,float nod,float sway){
+    void begin(V left,V right,float squat,float lean,float twist,float look,float nod,float sway,bool walking=false){
         auto& j=joints[id];auto& b=pose.bones;
-        V hip=(j[3]+j[9])*.5f,root{.014f*sway,hip.y-j[17].y-squat+.5f*(left.y+right.y),-.12f*squat};
+        V hip=(j[3]+j[9])*.5f;
+        // A raised swing foot does not carry the pelvis. Leave some knee
+        // flexion in reserve for the planted leg during weight transfer.
+        if(walking)squat+=.025f*(hip.y-j[17].y);
+        V root{.014f*sway,hip.y-j[17].y-squat+(walking?.12f:.5f)*(left.y+right.y),-.12f*squat};
         Rot pelvis=ry(twist*.32f)*rz(.022f*sway)*rx(lean*.25f);
         const V feet[]={left,right};
         for(int k=0;k<2;k++){int f=3+6*k;V ankle=feet[k]-(j[17+k]-j[f+2]);V d=pelvis(j[f]-hip);
@@ -63,7 +67,7 @@ template<class Travel> inline V step(Travel route,float t,int foot,float period,
     float u=t/period+.5f*foot;u-=std::floor(u);float at=t+(.29f-u)*period;
     auto mark=[&](float tt){auto s=route(tt);return s.p+ry(s.yaw)({foot?-width:width,0,0});};
     V a=mark(at),b=mark(at+period);float f=sat((u-.58f)/.42f);V p=mix(a,b,ease(f));
-    p.y+=std::min(.075f,.26f*len(b-a))*std::sin(pi*f);return p;
+    p.y+=std::min(.048f,.17f*len(b-a))*std::sin(pi*f);return p;
 }
 inline uint32_t hash(uint32_t x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;return x^(x>>16);}
 inline void dressClaudia(uint32_t seed,std::vector<Draw>& out){
@@ -86,7 +90,7 @@ inline Rig walker(unsigned model,Camera cam,float t,float x,float y,float dx,flo
         float yaw=d>1?yawTo(b-a)+(1-turn)*pi*.5f:look;return Path{p,yaw};};
     auto path=route(t);Rig r(model,path.p,path.yaw,size);
     float speed=sat(std::abs(std::sin(t*.105f))*d/305),arm=std::sin(2*pi*t/1.01f)*speed;
-    r.begin(r.local(step(route,t,0,1.01f,.098f*size)),r.local(step(route,t,1,1.01f,.098f*size)),.031f,.067f,.071f*arm,look-.14f*arm,.018f*std::sin(.7f*t),arm);
+    r.begin(r.local(step(route,t,0,1.01f,.098f*size)),r.local(step(route,t,1,1.01f,.098f*size)),.031f,.067f,.071f*arm,look-.14f*arm,.018f*std::sin(.7f*t),arm,true);
     float beat=walkBeat(t,1.01f,speed);
     r.palm(0,mix(r.walkHand(0,beat),r.shoulder(0)+V{.24f+.073f*std::sin(t*5),.17f,.12f},wave));
     r.palm(1,r.walkHand(1,beat));return r;
@@ -95,7 +99,7 @@ inline Rig roadWalker(const Scene& s,unsigned id,int lane,float t,float size,flo
     constexpr float lanes[]={449,534,625,738,838};
     float x=lanes[lane];int side=((s.seed>>(lane+2))^lane)&1?1:-1;
     AvenueTurn street(s.cam,s.cam.ground(611+(x-611)*.225f,405.f+lane*1.35f),x,side);
-    float cycle=street.total*(2.45f+.13f*lane),period=.97f+.019f*lane;
+    float cycle=street.total*(3.12f+.13f*lane),period=(.89f+.012f*lane)*std::min(1.f,.31f+.46f*joints[id][2].y);
     auto travel=[&](float at){
         float phase=2*pi*at/cycle,u=(1-std::cos(phase))*.5f,d=street.total*u;
         return Path{street.at(d),street.yaw(d)+pi*.5f*(1-std::tanh(7.f*std::sin(phase)))};
@@ -104,7 +108,7 @@ inline Rig roadWalker(const Scene& s,unsigned id,int lane,float t,float size,flo
     float speed=sat(len(travel(t+.04f).p-travel(t-.04f).p)/.088f);
     float arm=walkBeat(t,period,speed);
     r.begin(r.local(step(travel,t,0,period,.098f*size)),r.local(step(travel,t,1,period,.098f*size)),
-            .034f,.062f,.050f*arm,.1f-.085f*arm,.016f*std::sin(t*.72f),.65f*arm);
+            .034f,.062f,.050f*arm,.1f-.085f*arm,.016f*std::sin(t*.72f),.65f*arm,true);
     r.palm(0,mix(r.walkHand(0,arm),r.shoulder(0)+V{.24f+.073f*std::sin(t*5),.17f,.12f},wave));
     r.palm(1,r.walkHand(1,arm));return r;
 }

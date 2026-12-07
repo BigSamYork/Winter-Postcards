@@ -62,17 +62,48 @@ inline Mark forestCrossing(const Scene&s,const Actor&a,float u){
     auto p=path(u),d=path(u+.0003f)-path(u-.0003f);
     return {p,std::atan2(d.x,d.z)};
 }
-inline Mark forestLoop(const Scene&s,const Actor&a,double angle){
+inline Mark forestLoop(const Scene&s,const Actor&a,double angle,float frontRow=575.f,float backRow=448.f){
     auto path=[&](double th){
         // A long circuit round BOTH trees. Change depth around the open
         // outer ends, rather than threading a torso through the east card.
         float sn=float(std::sin(th)),cs=float(std::cos(th));
         float x=653+527*sn;
-        float row=mix(448.f,575.f,ease((cs+.39f)/.78f));
+        float row=mix(backRow,frontRow,ease((cs+.39f)/.78f));
         row+=a.ordinal==1?-4.f:a.ordinal==2?3.f:0;
         return s.cam.ground(x,row);
     };
     auto p=path(angle),d=path(angle+.001)-path(angle-.001);
     // At the outermost marks the path moves in Z, not in place.
     return {p,std::atan2(d.x,d.z)};
+}
+inline Mark meadowPlacingRoute(const Scene&s,const Actor&a,double time){
+    constexpr float join=32.4f,angle=.32f;
+    if(!s.crossing&&time>=join){
+        // Ease out from the last mark into the usual large front/back snow circuit.
+        return forestLoop(s,a,angle+.101*rampIntegral(float(time-join),1.25f),584,431);
+    }
+    const auto& c=s.cam;
+    const bool guest=s.crossing;
+    auto east=meadowTree(c,0,false),west=meadowTree(c,1,false);
+    V first=guest?treeFloor(east,-.44f,-1.04f):treeFloor(east,-.34f,-.64f);
+    V second=guest?treeFloor(west,.70f,.76f):treeFloor(west,.49f,.69f);
+    V entry=c.ground((guest?1485.f:1235.f)+44.f*(hash01(s.seed^257)-.5f),guest?433.f:468.f);
+    struct Cue{float t;V p;float yaw;};
+    float reachEast=east.pose.yaw-(guest?1.14f:.49f),reachWest=west.pose.yaw-.97f;
+    Mark startLoop=forestLoop(s,a,angle,584,431);
+    // The full-size guest keeps its shoulder toward the rear sapling and
+    // reaches from the far side of the resident sow's entire roaming lane.
+    Cue marks[]={{0,entry,-1.55f},{guest?4.65f:0.f,guest?c.ground(974,431):entry,guest?-.98f:-1.55f},
+        {6.7f,guest?treeFloor(east,-.44f,-1.16f):treeFloor(east,-.33f,-.79f),-1.47f},
+        {8.f,first,reachEast},{12.25f,first,reachEast},
+        {13.55f,guest?treeFloor(east,-.76f,-1.19f):treeFloor(east,-.56f,-.84f),-1.50f},
+        {15.65f,guest?c.ground(758,457):c.ground(797,470),-.53f},
+        {19.05f,c.ground(guest?759.f:789.f,582),-.84f},
+        {21.5f,second,reachWest},{26.8f,second,reachWest},
+        {28.9f,treeFloor(west,guest?.44f:.67f,.90f),guest?-1.49f:1.04f},
+        {join,guest?c.ground(319,577):startLoop.p,guest?-1.56f:startLoop.yaw},
+        {40.f,c.ground(-250,574),-1.59f}};
+    size_t i=guest?1:2;while(i+1<std::size(marks)&&time>marks[i].t)++i;
+    auto x=marks[i-1],y=marks[i];float f=ease(float((time-x.t)/(y.t-x.t)));
+    return {mix(x.p,y.p,f),x.yaw+std::remainder(y.yaw-x.yaw,2*pi)*f};
 }

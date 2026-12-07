@@ -10,6 +10,11 @@ struct Visits{
 };
 inline Visits visits(const Scene& s){
     Visits v;
+    if(s.plate==26&&s.story==Story::Sled){
+        if(shuffleKey(s.seed^0x79e23b5du)%8<3)v.fire={90,420,.20f};
+        v.owl=(shuffleKey(s.seed^0x83ed2781u)&3)==0;
+        return v;
+    }
     if(s.plate==21){
         v.owl=(shuffleKey(s.seed^0x83ed2781u)&3u)==0;
         return v;
@@ -30,6 +35,7 @@ inline Visits visits(const Scene& s){
         case 26:v.fire={643,425,.29f};break;
         case 4:if(s.story==Story::Snowman)v.fire={555,546,.31f};break;
         case 16:v.fire={1090,517,.26f};break;
+        case 31:if(s.story==Story::Village)v.fire={155,576,.29f};break;
         }
     }
     auto sky=shuffleKey(s.seed^0x83ed2781u);

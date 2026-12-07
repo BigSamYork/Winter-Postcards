@@ -8,7 +8,7 @@ namespace winter {
 struct Card{Story story;int plate;uint32_t seed=0;};
 inline int setting(int plate){if(plate==2||plate==29)return 2;if((plate>=5&&plate<=9)||plate==15)return 5;return plate;}
 inline const char* title(Story s){
-    constexpr const char* names[]={"Winter postcard","Polar night","Reindeer crossing","Snowball meadow","Mountain visitor","Santa's walk","Santa's flight","Peppermint market","A wreath for the door","Evergreen Express","Horse-drawn cutter","The toboggan","A quiet Nativity","Snowy owl","Wishing tree snowman","Ribbon Rink","Glacier Elves","Lantern walk","Rooftop visitor","The parcel courier","Lantern pond","Lantern Village"};
+    constexpr const char* names[]={"Winter postcard","Polar night","Reindeer crossing","Snowball meadow","Mountain visitor","Santa's walk","Santa's flight","Peppermint market","A wreath for the door","Evergreen Express","Horse-drawn cutter","Sledding hill","A quiet Nativity","Snowy owl","Wishing tree snowman","Ribbon Rink","Glacier Elves","Lantern walk","Rooftop visitor","The parcel courier","Lantern pond","Lantern Village","Skating on Superior Shore"};
     return names[int(s)];
 }
 class Route {
@@ -22,7 +22,7 @@ class Route {
               {Story::Nativity,4},{Story::Gifts,11},{Story::Sleigh,5},{Story::Owl,14},{Story::Lantern,11},
               {Story::Quiet,canyon[(r+key%6)%6]},{Story::Quiet,vista[(r*3+key%11)%11]},
               {Story::Quiet,vista[(r*3+key%11+3)%11]},{Story::Quiet,vista[(r*3+key%11+7)%11]},
-              {Story::Quiet,2},{Story::Quiet,20},{Story::Quiet,19},{Story::Pond,30},{Story::Village,31}};
+              {Story::Quiet,2},{Story::Quiet,20},{Story::Quiet,19},{Story::Pond,30},{Story::Village,31},{Story::ShoreSkate,20}};
         if(r%2==0)deck.push_back({Story::Yeti,29});
         if(r%2==1)deck.push_back({Story::Bears,29}); // Treeline visit, not trees on the Arctic sea ice.
         if(r%2==1)deck.push_back({Story::Peek,21});
@@ -51,6 +51,7 @@ struct JourneyClock{
         if(now.card.story==Story::Elves)return now.holdAge+std::max(0.,elfFarewell-now.clock);
         if(settingSeconds>0)return settingSeconds;
         if(!settingSeconds)return 60+now.card.seed%61;
+        if(now.card.plate==21&&visits({now.card.story,21,0,now.card.seed,{}}).owl)return 26.;
         switch(now.card.story){
         case Story::Quiet:return 19+now.card.seed%19;
         case Story::Peek:return 12;case Story::Sleigh:return 41;
@@ -85,7 +86,8 @@ struct JourneyClock{
             bearPending=false;
         }
         if(yetiPending&&woodland){
-            if(now.yetiStart<0||(c.plate!=4&&now.clock-now.yetiStart>=trailSeconds))now.yetiStart=now.clock;
+            bool decorated=c.plate==4||(c.plate==29&&c.story!=Story::Snowballs);
+            if(c.story!=Story::Yeti&&(now.yetiStart<0||(!decorated&&now.clock-now.yetiStart>=trailSeconds)))now.yetiStart=now.clock;
             yetiPending=false;
         }
     }

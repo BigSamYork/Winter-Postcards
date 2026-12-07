@@ -1,6 +1,7 @@
 #include "../RibbonRink/rink.hlsl"
 #include "Tracks/tracks.hlsli"
 #include "Tracks/snowball.hlsli"
+#include "SledHill/snow.hlsli"
 #include "Fire/fire.hlsli"
 #include "River/river.hlsli"
 #include "Street/street.hlsli"
@@ -18,11 +19,13 @@ cbuffer Stage : register(b1){
 Texture2D hearthPhoto : register(t10);
 Texture2D terrainMask : register(t11);
 Texture2D townSign : register(t13);
+#include "Superior/shore.hlsli"
 float hash21(float2 p){
     float3 v=frac(float3(p.xyx)*float3(.1031,.1030,.0973));v+=dot(v,v.yzx+33.33);return frac((v.x+v.y)*v.z);
 }
 float4 projectStage(float3 p){float z=-p.z;return float4(p.x*(lens.x/640.),(p.y-lens.z)*(lens.x/300.)+(1-lens.y/300.)*z,z*1.00025-.07,z);}
 Hit journeyVS(Vertex v){
+    expression(v);
     Hit o;float3 p=0,n=0;
     [unroll]for(int k=0;k<4;k++){p+=transformed(v.p,1,v.bone[k])*v.weight[k];n+=transformed(v.n,0,v.bone[k])*v.weight[k];}
     o.world=yaw(p)+place.xyz;o.n=yaw(n);o.uv=v.uv;o.local=v.p;float3 q=o.world;
@@ -70,6 +73,12 @@ float4 journeyPS(Hit i):SV_Target{
         base.rgb*=.89+.15*fibre;
     }
     float3 lit=base.rgb*(ambient+radiance.rgb*keyLight.w*wrapLight(n,L,wrap));
+    if(facial.w==1){
+        float scatter=saturate(.6-dot(n,L))*saturate(.4+dot(n,eye));
+        lit+=base.rgb*float3(.074,.029,.018)*scatter;
+    }else if(facial.w==2&&facial.x<.9){
+        lit+=float3(.34,.32,.28)*pow(saturate(dot(n,normalize(L+eye))),82)*(1-facial.x);
+    }
     if(mat==20)lit=float3(.067,.043,.024)*(.48+wrapLight(n,L,.2));
     if(mat==22)lit=float3(.33,.41,.48)*(.65+.55*wrapLight(n,L,.2));
     if(mat==27||mat==21)lit*=lerp(float3(.74,.85,.88),float3(.98,.97,.91),wrapLight(n,L,.1));
@@ -124,7 +133,10 @@ float4 stageComposite(Quad i):SV_Target{
     v.y+=px.y*river*.33*cos(.79*time+uv.x*36+uv.y*211.);
     float3 photo=tex.Sample(linearClamp,v).rgb;
     photo=canyonRiverPhoto(photo,uv,site.x,time);
-    if(site.x==20)photo=superiorLake(photo,uv,mask.b,time);
+    if(site.x==20){
+        if(printInfo.y>.5)superiorIce(photo,mask,uv);
+        else photo=superiorLake(photo,uv,mask.b,time);
+    }
     if(site.x==21){
         float2 local=uv*float2(1280,600)-float2(400,436);
         [branch]if(all(local>=0)&&all(local<float2(224,96))){
@@ -137,6 +149,7 @@ float4 stageComposite(Quad i):SV_Target{
     photo=applySnowTracks(photo,uv,mask,site.x,(uint)site.w,site.y);
     photo=applyYetiSnow(photo,uv,mask.g);
     photo=applySnowballSnow(photo,uv,mask);
+    photo=applyHillSnow(photo,uv,mask);
     float4 actor=figuresMap.Sample(linearClamp,uv)*.52;
     [unroll]for(int k=0;k<4;k++){float2 off=k==0?float2(.65,.43):k==1?float2(-.65,-.43):k==2?float2(-.43,.65):float2(.43,-.65);
         actor+=.12*figuresMap.Sample(linearClamp,uv+px*off);}
@@ -145,7 +158,7 @@ float4 stageComposite(Quad i):SV_Target{
     [unroll]for(int s=0;s<7;s++){
         float a=s*2.4;float2 off=float2(cos(a),sin(a)*.5)*sqrt(s/7.)*(2.6+3.*shadowMap.Sample(linearClamp,uv).r);
         coverage+=shadowMap.Sample(linearClamp,uv+px*off).a/7;}
-    float4 refl=mirrorMap.Sample(linearClamp,uv+px*float2(sin(uv.y*855.+time)*1.65,1.1));
+    float4 refl=mirrorMap.Sample(linearClamp,uv+px*float2(printInfo.y>.5?0:sin(uv.y*855.+time)*1.65,1.1));
     float mirror=mask.b*.23;
     photo*=1-mask.g*coverage*float3(.37,.32,.27);
     photo=photo*(1-mirror*refl.a)+refl.rgb*mirror*float3(.78,.86,.95);

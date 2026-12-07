@@ -7,10 +7,15 @@
 #include "Wildlife/polar_wardrobe.hpp"
 #include "Wildlife/photo_trees.hpp"
 #include "NorthVillage/village31.hpp"
+#include "NorthVillage/build_snowman.hpp"
 #include "Village/village.hpp"
 #include "Tracks/tracks.hpp"
 #include "Tracks/yeti.hpp"
 #include "Tracks/snowball.hpp"
+#include "Depot/depot.hpp"
+#include "SledHill/snow.hpp"
+#include "Superior/shore.hpp"
+#include "Superior/wardrobe.hpp"
 
 namespace winter {
 inline Camera lensFor(int plate){
@@ -40,6 +45,8 @@ struct Journey:workshop::Glacier{
     Library photoTreeLibrary;std::vector<PhotoTree> forest;bool drawTrees=true,backgroundLife=true;
     snow_tracks::Maps snow; snow_tracks::YetiBuffer yetiSnow;
     snow_tracks::SnowballBuffer kidSnow;
+    sled_hill::SnowBuffer hillSnow;unsigned shoreScarf=0;
+    ComPtr<ID3D11ShaderResourceView> shoreIce;
     ComPtr<ID3D11ShaderResourceView> sweater,hearth,townSign,riverField,streetDepth;
     ComPtr<ID3D11PixelShader> workshopDay;
     std::vector<const Draw*> translucent;
@@ -58,11 +65,15 @@ struct Journey:workshop::Glacier{
         Blob lettering(152);townSign=texture(lettering.data,UINT(lettering.size),true,false);
         Blob river(153);riverField=texture(river.data,UINT(river.size),false,false);
         Blob street(154);streetDepth=texture(street.data,UINT(street.size),false,false);
+        Blob ice(155);shoreIce=texture(ice.data,UINT(ice.size),true,false);
         ps(151,workshopDay);
         Blob snowData(147);snow.load(device.Get(),snowData.data,snowData.size);yetiSnow.create(device.Get());
         kidSnow.create(device.Get());
+        hillSnow.create(device.Get());
         Blob knit(148);sweater=texture(knit.data,UINT(knit.size),true,false);
         for(int k=0;k<3;k++)loadLibrary(131+k,false,libraries[k].models,libraries[k].maps);
+        depot::mount(device.Get(),libraries[1].models,libraries[1].maps);
+        shoreScarf=superior::installScarves(*this,libraries[2]);
         Blob b(140);if(std::memcmp(b.take(8),"PLATES02",8))throw std::runtime_error("Invalid photographic library");
         UINT count=b.u32();for(UINT i=0;i<count;i++){
             unsigned id=b.u32();if(!id||id>=plates.size()||plates[id].color)throw std::runtime_error("Invalid photo plate id");
@@ -95,7 +106,7 @@ struct Journey:workshop::Glacier{
             auto& p=clock.now;
             Scene s{p.card.story,p.card.plate,p.clock,p.card.seed,lensFor(p.card.plate)};
             auto scheduled=visits(s).cast;float elapsed=arrivalClock(s);
-            if(!clock.fading&&(key=='B'?p.bearStart:p.yetiStart)<0&&elapsed>=0&&(elapsed<trailSeconds||(key=='Y'&&s.plate==4))&&
+            if(!clock.fading&&(key=='B'?p.bearStart:p.yetiStart)<0&&elapsed>=0&&(elapsed<trailSeconds||(key=='Y'&&(s.plate==4||(s.plate==29&&s.story!=Story::Snowballs))))&&
                scheduled==(key=='B'?Guest::Bears:Guest::Yeti)){
                 cueLabel=key=='B'?L"Polar bears on the trail":L"Yeti on the trail";
                 labelUntil=clock.weather+3;return true;
@@ -133,6 +144,7 @@ struct Journey:workshop::Glacier{
         bool sun=s.plate==22||s.plate==16||s.plate==23||s.plate==24||s.plate==26||s.plate==27;
         auto& p=studio;p.lens[0]=s.cam.focal;p.lens[1]=s.cam.horizon;p.lens[2]=s.cam.eye;
         p.print[0]=float(shuffleKey(s.seed^0xc39d5a17u)%12);
+        p.print[1]=float(s.story==Story::ShoreSkate);
         p.lens[3]=float(s.story==Story::Peek);
         auto site=backgroundLife?visits(s).fire:V{};
         p.hearth[0]=site.x;p.hearth[1]=site.y;p.hearth[2]=site.z;p.hearth[3]=float(s.seed%223)*.083f;
@@ -161,9 +173,11 @@ struct Journey:workshop::Glacier{
     }
     void collection(const Scene& s){
         actorsHere.clear();wildlife(s,actorsHere);village(s,actorsHere);town::perform(s,actorsHere);
+        depot::perform(s,actorsHere);sled_hill::perform(s,actorsHere);
+        if(s.story==Story::ShoreSkate)superior::perform(s,actorsHere,shoreScarf);
         town::backgroundSnowballs(s,actorsHere);
         if(s.story==Story::Pond)town::pond(s,actorsHere);
-        if(s.story==Story::Village)village31::perform(s,actorsHere);
+        if(s.story==Story::Village){village31::perform(s,actorsHere);snowyard::perform(s,actorsHere);}
         town::dressClaudia(s.seed,actorsHere);
     }
     void extras(const Scene& s,Visits v){
@@ -197,8 +211,8 @@ struct Journey:workshop::Glacier{
             figure((treeCast?actors:parked).at(d.model),treeCast?textures:otherMaps,d.pose,int(d.model),mode,d.scale);
             ctx->PSSetShader(meshPS.Get(),nullptr,0);return;
         }
-        params.viewport[2]=float(d.group==Group::Wildlife&&d.model==fauna::Snowy);
-        auto& lib=libraries.at(int(d.group));figure(lib.models.at(fauna::wardrobeModel(d,actorsHere)),lib.maps,d.pose,int(d.model),mode,d.scale,sat(d.opacity));
+        params.viewport[2]=float(d.group==Group::Wildlife&&d.model==fauna::Snowy&&studio.site[0]!=26.f);
+        auto& lib=libraries.at(int(d.group));figure(lib.models.at(fauna::wardrobeModel(d,actorsHere)),lib.maps,d.pose,int(d.model),mode,d.scale,sat(d.opacity),d.member);
         params.viewport[2]=0;
     }
     void drawList(int mode){
@@ -219,9 +233,12 @@ struct Journey:workshop::Glacier{
     void postcard(const Playing& playing,double evening){
         const auto& c=playing.card;
         Scene s{c.story,c.plate,playing.clock,c.seed,lensFor(c.plate)};
+        if(c.story==Story::ShoreSkate)s.cam=superior::camera;
+        s.meadowCourt=c.plate==29&&c.story==Story::Snowballs;
+        actingTime=s.time;actingSeed=s.seed;
         auto& plate=plates.at(c.plate);if(!plate.color)throw std::runtime_error("Missing photographic setting "+std::to_string(c.plate));
         sceneLighting(s,evening);
-        snow.bind(ctx.Get());kidSnow.bind(ctx.Get(),s);forest.clear();
+        snow.bind(ctx.Get());kidSnow.bind(ctx.Get(),s);hillSnow.bind(ctx.Get(),s);forest.clear();
         auto v=backgroundLife?visits(s):Visits{};double start=arrivalStart(s.seed);
         double bear=playing.bearStart,yeti=playing.yetiStart;
         if(yeti<0&&v.cast==Guest::Yeti)yeti=start;
@@ -256,14 +273,17 @@ struct Journey:workshop::Glacier{
                 wildlife(guest,actorsHere);
             };
             localCall(Story::Bears,bear);localCall(Story::Yeti,yeti);
-            if(s.plate==4&&yeti>=0&&s.time>=yeti){
+            if(s.story==Story::Yeti)forestStars(s,actorsHere);
+            else if((s.plate==4||s.plate==29)&&yeti>=0&&s.time>=yeti){
                 Scene decorator=s;decorator.story=Story::Yeti;decorator.crossing=true;decorator.time=s.time-yeti;
-                cathedralStars(decorator,actorsHere);
+                forestStars(decorator,actorsHere);
             }
             if(v.cast==Guest::Deer)localCall(Story::Deer,start);
+            unsigned members[4][256]{};
+            for(auto& d:actorsHere)d.member=members[int(d.group)][d.model]++;
             // Dress the set on entry, including manually callable woods: summoning a bear must not summon a tree.
             photoTrees(s,s.plate==2||s.plate==4||s.plate==29,false,forest);
-            bool reflective=c.story==Story::Bears||c.story==Story::Deer||c.story==Story::Pond;
+            bool reflective=c.story==Story::Bears||c.story==Story::Deer||c.story==Story::Pond||c.story==Story::ShoreSkate;
             bindTarget(reflection,w/2,h/2);if(reflective){ctx->PSSetShaderResources(2,1,plate.color.GetAddressOf());drawList(1);}
             bindTarget(shade,w/2,h/2);drawList(2);
             bindTarget(scene,w,h);ctx->PSSetShaderResources(2,1,plate.color.GetAddressOf());drawList(0);
@@ -274,6 +294,7 @@ struct Journey:workshop::Glacier{
             ctx->PSSetShaderResources(10,1,hearth.GetAddressOf());
             if(s.plate==21)ctx->PSSetShaderResources(13,1,townSign.GetAddressOf());
             if((s.plate>=6&&s.plate<=9)||s.plate==15||s.plate==20)ctx->PSSetShaderResources(12,1,riverField.GetAddressOf());
+            if(c.story==Story::ShoreSkate)ctx->PSSetShaderResources(15,1,shoreIce.GetAddressOf());
             ctx->PSSetShaderResources(0,5,layers);quad(icePS.Get());ctx->OMSetRenderTargets(0,nullptr,nullptr);
         }
         bindTarget(atmospheric,w,h);ID3D11ShaderResourceView* layers[]={final.srv.Get(),plate.mask.Get(),plate.emit.Get(),plate.color.Get(),people.srv.Get()};

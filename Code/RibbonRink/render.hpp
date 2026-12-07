@@ -1,5 +1,6 @@
 #pragma once
 #include "skating.hpp"
+#include "face_acting.hpp"
 #include <d3d11.h>
 #include <dxgi.h>
 #include <wincodec.h>
@@ -27,9 +28,9 @@ struct Blob {
     unsigned u32(){unsigned n;memcpy(&n,take(4),4);return n;}
 };
 struct Part {UINT count=0,albedo=0,detail=0,kind=0;ComPtr<ID3D11Buffer> vertices,indices;};
-struct Actor {Bind bind;std::vector<Part> parts;};
+struct Actor {Bind bind;std::vector<Part> parts;V eye{};unsigned skin=0,eyes=0,brows=0;};
 struct Target {ComPtr<ID3D11Texture2D> tex;ComPtr<ID3D11RenderTargetView> color;ComPtr<ID3D11ShaderResourceView> srv;ComPtr<ID3D11DepthStencilView> depth;};
-struct Params {float joint[51][4];float place[4],pass[4],viewport[4],contacts[6][4];};
+struct Params {float joint[51][4];float place[4],pass[4],viewport[4],contacts[6][4],face[4],eye[4];};
 struct Renderer {
     ComPtr<ID3D11Device> device;ComPtr<ID3D11DeviceContext> ctx;ComPtr<IWICImagingFactory> wic;
     ComPtr<IDXGISwapChain> swap;ComPtr<ID3D11RenderTargetView> windowRT;
@@ -40,6 +41,7 @@ struct Renderer {
     Target scene,reflection,shade,people,final;Params params{};std::vector<ComPtr<ID3D11ShaderResourceView>> textures;
     std::array<Actor,3> actors;int w,h,clientW=0,clientH=0;unsigned samples=1;bool garage=false;std::wstring gpu;
     std::vector<BYTE> iceFootprint;
+    double actingTime=-1;uint32_t actingSeed=0;
     explicit Renderer(HWND hwnd,int width,int height):w(width),h(height){
         D3D_FEATURE_LEVEL requested[]{D3D_FEATURE_LEVEL_11_0};D3D_FEATURE_LEVEL obtained{};
         require(D3D11CreateDevice(nullptr,D3D_DRIVER_TYPE_HARDWARE,nullptr,0,requested,1,D3D11_SDK_VERSION,&device,&obtained,&ctx),
@@ -127,9 +129,20 @@ struct Renderer {
         models.resize(modelCount);
         for(auto& actor:models){
             memcpy(actor.bind.data(),b.take(sizeof(Bind)),sizeof(Bind));UINT count=b.u32();
+            actor.skin=original?0:1;actor.eyes=original?3:resource==132?8:0;actor.brows=original?4:7;
             if(!count||count>256)throw std::runtime_error("Invalid model draw parts");
             for(UINT i=0;i<count;i++){Part part;UINT vertices=b.u32();part.count=b.u32();part.albedo=b.u32();part.detail=b.u32();part.kind=b.u32();
                 if(!vertices||vertices>900000||part.count>5400000||part.albedo>=n||part.detail>=n)throw std::runtime_error("Invalid mesh");
+                if((original||resource==132||resource==133)&&part.kind==actor.eyes&&part.count==2040*3&&actor.bind[2].y>.85f){
+                    // Matched paired-eyeball topology in the source wardrobe. Recover the
+                    // actual landmark after each child/adult refit, not a generic face box.
+                    if(vertices*52ull>b.size)throw std::runtime_error("Truncated face geometry");
+                    V lo{9,9,9},hi{-9,-9,-9};
+                    for(UINT v=0;v<vertices;v++){V q;memcpy(&q,b.data+52*v,sizeof(q));if(q.x<=0)continue;
+                        lo={std::min(lo.x,q.x),std::min(lo.y,q.y),std::min(lo.z,q.z)};
+                        hi={std::max(hi.x,q.x),std::max(hi.y,q.y),std::max(hi.z,q.z)};}
+                    actor.eye=(lo+hi)*.5f;
+                }
                 linear[part.detail]=true;part.vertices=buffer(vertices*52,D3D11_BIND_VERTEX_BUFFER);part.indices=buffer(part.count*4,D3D11_BIND_INDEX_BUFFER);
                 actor.parts.push_back(std::move(part));}
         }
@@ -156,13 +169,21 @@ struct Renderer {
         ctx->IASetInputLayout(layout.Get());ctx->VSSetShader(meshVS.Get(),nullptr,0);ctx->PSSetShader(meshPS.Get(),nullptr,0);
         ctx->OMSetDepthStencilState(mode==2?depthOff.Get():depthOn.Get(),0);
     }
-    void figure(const Actor& actor,const std::vector<ComPtr<ID3D11ShaderResourceView>>& maps,const Pose& p,int a,int mode,float scale=1,float opacity=1){
+    void figure(const Actor& actor,const std::vector<ComPtr<ID3D11ShaderResourceView>>& maps,const Pose& p,int a,int mode,float scale=1,float opacity=1,unsigned member=0){
             params.place[0]=p.world.x;params.place[1]=p.world.y;params.place[2]=p.world.z;params.place[3]=p.yaw;
-            for(int k=0;k<17;k++){auto f=p.bones[k];float m[3][4]={{f.r.x.x,f.r.y.x,f.r.z.x,f.offset.x},{f.r.x.y,f.r.y.y,f.r.z.y,f.offset.y},{f.r.x.z,f.r.y.z,f.r.z.z,f.offset.z}};
+            bool human=actingTime>=0&&actor.eye.x>.01f;
+            Acting act{};if(human){act=faceAct(actingTime,actingSeed+uint32_t(a)*92821u+member*51679u);
+                params.face[0]=act.blink;params.face[1]=act.smile;params.face[2]=act.brow;
+                params.eye[0]=actor.eye.x;params.eye[1]=actor.eye.y;params.eye[2]=actor.eye.z;params.eye[3]=1/actor.eye.x;}
+            for(int k=0;k<17;k++){auto f=p.bones[k];
+                if(human&&k==2){V neck=actor.bind[2]+V{0,-.04f,0};f=attach(neck,f(neck),f.r*ry(act.yaw)*rx(act.pitch));}
+                float m[3][4]={{f.r.x.x,f.r.y.x,f.r.z.x,f.offset.x},{f.r.x.y,f.r.y.y,f.r.z.y,f.offset.y},{f.r.x.z,f.r.y.z,f.r.z.z,f.offset.z}};
                 if(scale!=1)for(auto& row:m)for(float& value:row)value*=scale;
                 memcpy(params.joint+k*3,m,sizeof(m));}
             params.pass[1]=float(a);params.pass[2]=float(mode);params.pass[3]=opacity;
-            for(auto& part:actor.parts){params.pass[0]=float(part.kind);upload();UINT stride=52,offset=0;
+            for(auto& part:actor.parts){params.pass[0]=float(part.kind);
+                params.face[3]=!human?0.f:part.kind==actor.skin?1.f:part.kind==actor.eyes?2.f:part.kind==actor.brows&&part.count==192*3?3.f:0.f;
+                upload();UINT stride=52,offset=0;
                 ctx->IASetVertexBuffers(0,1,part.vertices.GetAddressOf(),&stride,&offset);ctx->IASetIndexBuffer(part.indices.Get(),DXGI_FORMAT_R32_UINT,0);
                 ID3D11ShaderResourceView* mat[]{maps[part.albedo].Get(),maps[part.detail].Get()};ctx->PSSetShaderResources(0,2,mat);ctx->DrawIndexed(part.count,0,0);}
     }

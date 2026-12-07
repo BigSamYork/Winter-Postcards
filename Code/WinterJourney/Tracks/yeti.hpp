@@ -45,7 +45,7 @@ inline YetiBatch yetiBatch(const Scene& scene,bool workshopFinale,double calledE
             double probe=std::min({now,start+.0002,(start+leave)*.5});
             auto sole=fauna::step(scene,actor,k,probe);
             if(std::abs(sole.sole.y)>.0001f || sole.swing>.002f)continue;
-            float yaw=fauna::route(scene,actor,probe).yaw;
+            float yaw=scene.plate==29&&!scene.meadowCourt?sole.yaw:fauna::route(scene,actor,probe).yaw;
             float age=float(std::max(0.,now-leave)),ramp=ease(float(now-start)/.065f)*(1-ease((age-25)/7));
             if(ramp<=0)continue;
             V center=sole.sole*scale+shift;float size=actor.scale*scale;
