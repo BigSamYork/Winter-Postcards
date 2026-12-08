@@ -30,7 +30,14 @@ inline Visits visits(const Scene& s){
     if((place%100)<38){
         bool left=(place&256)!=0;
         switch(s.plate){
-        case 29:v.fire={left?230.f:1043.f,left?457.f:451.f,.39f};break;
+        case 29:{
+            // These two clear snow shelves are beyond both woodland trails,
+            // away from the real stumps and the two foreground tree cards.
+            float a=float((place>>9)&1023)/1023.f,b=float(place>>22)/1023.f;
+            float x=left?mix(166,275,a):mix(647,712,a);
+            float y=left?mix(388,397,b):mix(370,384,b);
+            v.fire={x,y,.39f*(y-245)/211.f};break;
+        }
         case 2:v.fire={716,581,.23f};break;
         case 26:v.fire={643,425,.29f};break;
         case 4:if(s.story==Story::Snowman)v.fire={555,546,.31f};break;

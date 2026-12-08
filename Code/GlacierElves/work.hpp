@@ -4,7 +4,8 @@
 namespace workshop {
 using namespace rink;
 using rink::pi;
-constexpr float height=2.64f,radius=1.04f,rung=.222f,cycle=248.f;
+#include "Build/show_clock.inc"
+constexpr float height=2.64f,radius=1.04f,rung=.222f,cycle=WORKSHOP_CYCLE;
 inline const float length=std::hypot(height,radius);
 constexpr bool stagedWorkshop=true;
 constexpr V tree{2.11672f,0,-8.23171f};
@@ -19,15 +20,29 @@ struct Station {int visit;V glass,first,last;};
 constexpr Station stations[]{
 #include "Build/stations.inc"
 };
-constexpr float visitStart(int v){return visits[v]+6*v;}
+struct Pause {float stop,seconds;};
+constexpr Pause pauses[]{
+#include "Build/pauses.inc"
+};
+struct Festoon {int who,order;float start;V first,last;};
+constexpr Festoon festoons[]{
+#include "Build/festoons.inc"
+};
+constexpr float beforeStop(float t){float c=t;for(auto p:pauses)if(t>p.stop)c+=p.seconds;return c;}
+constexpr float visitStart(int v){return beforeStop(visits[v]);}
 constexpr float showTime(float blocking){
     float clock=blocking;
-    for(float stop:visits)if(blocking>=stop)clock+=6;
+    for(auto p:pauses)if(blocking>=p.stop)clock+=p.seconds;
     return clock;
 }
+static_assert(showTime(188.f)==cycle && showTime(176.65f)==float(WORKSHOP_BLINK),
+              "Regenerate the timing bindings and shaders together");
 constexpr float blockingTime(float clock){
     float t=clock;
-    for(int v=0;v<10;v++){float d=clock-visitStart(v);if(d<=0)break;t-=d<6?d:6;}
+    float added=0;
+    for(auto p:pauses){float start=p.stop+added;if(clock<start)break;
+        if(clock<start+p.seconds)return p.stop;
+        added+=p.seconds;t-=p.seconds;}
     return t;
 }
 inline int visitStation(float clock,int who){
@@ -130,11 +145,45 @@ inline V groundStep(float t,int who,int foot){
     p.y=std::min(.085f,.36f*len(b-a))*std::sin(pi*f);return p;
 }
 struct Elf {Pose pose;std::array<V,2> hands{},feet{},desired{},pouch{};int active=-1,hand=0;float reachError=0;};
+inline int sewing(float clock,int who){
+    for(int i=9*who;i<9*who+9;i++){float d=clock-festoons[i].start;if(d>=0&&d<4.48f)return i;}
+    return -1;
+}
+inline V sewPoint(const Festoon& f,float clock){
+    float u=fade(clock-f.start,1.35f,3.43f);V p=mix(f.first,f.last,u);
+    if(f.order<6){V n=unit(V{p.x,0,p.z});p=p+n*(.052f*std::sin(pi*u));}
+    return p;
+}
+inline Mark sewingMark(float clock,int who){
+    Mark normal=layout(24.f,who),m=normal;
+    for(int i=who*9;i<who*9+6;i++){
+        auto& f=festoons[i];V p=sewPoint(f,clock);V radial=unit(V{p.x,0,p.z});
+        V base=p+radial*(f.order>=4?.075f:.13f);
+        base.x+=(who?1.f:-1.f)*.10f;base.z+=.17f;base.y=0;
+        Mark at{base,bearing(V{p.x-base.x,0,p.z-base.z})};
+        m=blendMark(m,at,fade(clock,f.start-(i%9==0?1.95f:.91f),f.start+.13f));
+    }
+    return blendMark(m,normal,fade(clock,beforeStop(24)+29.f,beforeStop(24)+31.f));
+}
+inline V sewingFoot(float clock,int who,int foot){
+    constexpr float period=.68f,stance=.58f;
+    float phase=clock/period+foot*.5f+who*.29f;phase-=std::floor(phase);
+    float at=clock+(.5f*stance-phase)*period,f=sat((phase-stance)/(1-stance));
+    auto sole=[&](float c){auto m=sewingMark(c,who);return m.p+ry(m.angle)({foot?-.068f:.068f,0,0});};
+    V p=sole(at+period*ease(f));p.y=std::min(.062f,.30f*len(sole(at+period)-sole(at)))*std::sin(pi*f);
+    return p;
+}
+inline float workLevel(float clock,float t,int who){
+    float age=clock-festoons[who*9+6].start;
+    return climbing(t,who)+fade(age,4.53f,6.12f)+fade(age,10.85f,12.46f)-2*fade(age,17.16f,20.44f);
+}
 inline V transferGrip(const Ladder& l){return l.at(1.14f,.132f,.174f);}
 inline int starHand(int who){return who?1:0;}
-inline Elf elf(const Bind& j,float t,int who,V exchangePoint,int station=-1,float beat=0){
+inline Elf elf(const Bind& j,float t,int who,V exchangePoint,int station=-1,float beat=0,float clock=-1){
     Elf e;auto m=layout(t,who);Ladder l=ladder(t);
-    bool high=onLadder(t,who);float level=climbing(t,who);
+    bool high=onLadder(t,who);float level=workLevel(clock,t,who);
+    int stitching=sewing(clock,who);bool floorRun=clock>=beforeStop(24)&&clock<showTime(24);
+    if(floorRun)m=sewingMark(clock,who);
     V foot[2];float outside=stagedWorkshop?.32f:.115f;
     if(high){
         for(int k=0;k<2;k++){
@@ -148,14 +197,22 @@ inline Elf elf(const Bind& j,float t,int who,V exchangePoint,int station=-1,floa
         }
         m.p=(foot[0]+foot[1])*.5f+l.radial*(.074f*ease(level));
         m.angle=bearing(l.radial*(-1));m.p.y=0;
-    }else for(int k=0;k<2;k++)foot[k]=groundStep(t,who,k);
+    }else for(int k=0;k<2;k++){
+        foot[k]=groundStep(t,who,k);
+        if(floorRun){float u=fade(clock,beforeStop(24),beforeStop(24)+.45f)*(1-fade(clock,showTime(24)-.45f,showTime(24)));
+            foot[k]=mix(foot[k],sewingFoot(clock,who,k),u);}
+    }
     auto local=[&](V p){return ry(-m.angle)(p-m.p);};
     auto global=[&](V p){return m.p+ry(m.angle)(p);};
     float breath=.007f*std::sin(t*1.82f+who);
     int working=-1;
     for(int i=0;i<elfJobs;i++)if(worker(i)==who&&t>=schedule[i]&&t<schedule[i]+4.45f)working=i;
     float crouch=0,reach=0;V target{};float dt=0;
-    if(station>=0){
+    if(stitching>=0){
+        const auto& f=festoons[stitching];dt=clock-f.start;working=17+stitching;
+        target=sewPoint(f,clock);reach=fade(dt,.36f,1.11f)*(1-fade(dt,3.81f,4.46f));
+        crouch=std::clamp((1.04f-target.y)*.86f,0.f,.38f)*reach;
+    }else if(station>=0){
         working=station;dt=0;
         const auto& spot=stations[station];
         bool glass=station%7>=2&&beat<2.30f;
@@ -188,7 +245,7 @@ inline Elf elf(const Bind& j,float t,int who,V exchangePoint,int station=-1,floa
     if(high||brace>.1f)look=-.28f*std::max(ease(level),brace);
     if(working>=0){V eye=bones[1](neck)+V{0,.046f,0},d=local(target)-eye;
         look=mix(look,mix(.32f,std::clamp(-std::atan2(d.y,std::hypot(d.x,d.z)),-.67f,.58f),reach),
-                 station>=0?fade(beat,0,.39f)*(1-fade(beat,5.35f,6.f)):fade(dt,0,.42f)*(1-fade(dt,3.53f,4.45f)));
+                 station>=0?fade(beat,0,.39f)*(1-fade(beat,5.35f,6.f)):fade(dt,0,.42f)*(1-fade(dt,3.81f,4.45f)));
         turn+=reach*std::clamp(bearing(d),-.62f,.62f);}
     else look-=.53f*fade(t,156.8f,158.7f)*(1-fade(t,161.6f,164));
     bones[2]=attach(neck,bones[1](neck),ry(turn)*rx(look));
@@ -213,6 +270,7 @@ inline Elf elf(const Bind& j,float t,int who,V exchangePoint,int station=-1,floa
     // Choose the hand on the target side in the worker's own coordinates.
     int hand=working==14?starHand(1):working<0?0:int(local(station>=0?stations[station].last:target).x<0);
     if(station>=11)hand=0;
+    if(stitching>=0)hand=who?0:1;
     for(int k=0;k<2;k++){
         int id=6+k*6;float s=k?-1.f:1.f;
         V shoulder=bones[1](j[id]);
@@ -264,7 +322,7 @@ inline std::array<Pose,3> poses(const std::array<Bind,2>& cast,float clock,std::
     V exchange=transferGrip(ladder(t));
     for(int i=0;i<2;i++){
         int s=visitStation(clock,i);float beat=s<0?0:clock-visitStart(stations[s].visit);
-        workers[i]=elf(cast[i],t,i,exchange,s,beat);
+        workers[i]=elf(cast[i],t,i,exchange,s,beat,clock);
     }
     if(elfJobs==15&&t>=125&&t<130.7f){
         // Solve the common socket inside BOTH arm-reach volumes; the two
@@ -314,6 +372,13 @@ inline std::array<Pose,3> poses(const std::array<Bind,2>& cast,float clock,std::
             float f=fade(dt,.38f,.71f);swing.x=swing.x*f;swing.y=swing.y*f;swing.z=swing.z*f;
         }
         props.bones[2+i]={swing,p};
+    }
+    for(int w=0;w<2;w++){
+        int i=sewing(clock,w);if(i<0)continue;
+        auto& f=festoons[i];auto& e=workers[w];V hand=e.hands[e.hand];
+        float age=clock-f.start,clip=fade(age,1.11f,1.35f),paid=fade(age,1.35f,3.43f);
+        V a=mix(hand-(f.last-f.first)*.045f,f.first,clip);
+        props.bones[8+7*w]=garland(a,hand,{0,{},f.first,f.last},mix(.055f,1.f,paid)*fade(age,.23f,.58f));
     }
     return result;
 }

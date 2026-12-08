@@ -4,6 +4,7 @@
 #include "SledHill/snow.hlsli"
 #include "Fire/fire.hlsli"
 #include "River/river.hlsli"
+#include "River/yellowstone.hlsli"
 #include "Street/street.hlsli"
 #include "Wildlife/photo_trees.hlsli"
 #include "NorthVillage/village31.hlsli"
@@ -128,11 +129,12 @@ float3 portableFire(float3 photo,float2 uv){
 float4 stageComposite(Quad i):SV_Target{
     float2 uv=i.uv,px=1./float2(1280,600);
     float4 mask=detail.Sample(linearClamp,uv);float time=site.y;
-    float river=mask.b*(site.x!=13&&site.x!=20&&site.x!=30&&!canyonRiverPlate(site.x));float2 v=uv;
+    float river=mask.b*(site.x!=1&&site.x!=13&&site.x!=20&&site.x!=30&&!canyonRiverPlate(site.x));float2 v=uv;
     v.x+=px.x*river*.94*sin(time*1.13+uv.y*331.+1.5*sin(uv.x*29));
     v.y+=px.y*river*.33*cos(.79*time+uv.x*36+uv.y*211.);
     float3 photo=tex.Sample(linearClamp,v).rgb;
     photo=canyonRiverPhoto(photo,uv,site.x,time);
+    if(site.x==1)photo=yellowstoneWater(photo,uv,mask.b,time);
     if(site.x==20){
         if(printInfo.y>.5)superiorIce(photo,mask,uv);
         else photo=superiorLake(photo,uv,mask.b,time);

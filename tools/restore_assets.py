@@ -6,7 +6,7 @@ from pathlib import Path
 
 from pe_resources import raw_resources
 
-EXE_SHA256 = "f4bb278c164ebdbeefc54be23cdf2c4976060f38a47f2c7437ceba0ae45fe40b"
+EXE_SHA256 = "9a7b98777272948ddc2f09fbb74001ea288fd8b0a21840b8ff72631ddff3babf"
 ROOT = Path(__file__).resolve().parents[1] / "Code"
 ASSETS = {
     101: ("RibbonRink", "Build", "rink-festive.pak"),
@@ -29,7 +29,7 @@ ASSETS = {
 def restore(exe, runtime=None):
     with exe.open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
         if hashlib.sha256(data).hexdigest() != EXE_SHA256:
-            raise ValueError("Not the official 1.4.3 Windows executable (SHA-256 mismatch).")
+            raise ValueError("Not the official 1.4.4 Windows executable (SHA-256 mismatch).")
         resources = raw_resources(data)
         if not ASSETS.keys() <= resources.keys():
             raise ValueError("Official executable is missing required artwork")

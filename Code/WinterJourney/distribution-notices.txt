@@ -1,6 +1,6 @@
-Winter Postcards 1.4.3 - distribution notices
+Winter Postcards 1.4.4 - distribution notices
 
-Source and individual credits: https://github.com/BigSamYork/Winter-Postcards/tree/v1.4.3
+Source and individual credits: https://github.com/BigSamYork/Winter-Postcards/tree/v1.4.4
 
 MIT License
 
@@ -31,6 +31,7 @@ The repository's MIT license applies to the original software source, not to the
 
 - **Park artwork and photographic composites:** Distributed with permission in the finished Winter Postcards show and previews. No separate MIT or public-domain license is granted here for those images or composites.
 - **MakeHuman core assets:** The human rigs, skin, clothing, and hair are adapted from CC0 system assets. See the [MakeHuman license statement](https://static.makehumancommunity.org/about/license.html).
+- **Nativity infant:** The head uses the CC0 infant-age macro, fitted eyes and adapted photographic skin. The receiving blanket is original. See the [infant credits](credits/Infant-Credits.txt) for the pinned model revision and license.
 - **Claudia:** The [character gallery](https://claudia.gallery/claudia/) informed the facial features. The winter model uses independently sculpted CC0 geometry, locally adapted iris and skin textures, and original freckles. No still, face scan, music or video from the gallery is distributed. No affiliation or endorsement is implied.
 - **Nativity shelter:** The log posts and roof use photographic samples from Simon Mumenthaler's *Klosters Parsenn resort* and Cbaile19's *Chatham Village*, both CC0. See the [timber credits](credits/Timber-Credits.txt) for the sources and modifications.
 - **Evergreen Station and Superior Shore:** The new station architecture and decorations are original; the log surface samples use the same credited *Klosters Parsenn resort* timber. Frozen Superior Shore is an authorized finished composite using the show's existing shore and ice materials; it is not a new license for the underlying photographs.
@@ -38,6 +39,22 @@ The repository's MIT license applies to the original software source, not to the
 - **Study references:** References used to understand gait or fur are identified in the studies and credits. Referenced third-party polar bear photographs are not included. Typography in the finished scene is rasterized; no commercial font files are distributed.
 
 Keep the accompanying credits and notices with redistributed copies. Nothing in this notice restricts rights already granted under a third-party license or in a public-domain work. No affiliation or endorsement by the credited organizations is implied.
+
+
+Winter Postcards 1.4.4 | Nativity infant
+
+The head is fitted to MakeHuman's infant-age macro, not a photograph of an
+identifiable child or an adult face pasted onto the crib. The facial mesh,
+UVs, photographic skin and brown-eye material are adapted from the same
+CC0 MakeHuman system assets credited elsewhere in this distribution.
+The linen, placement and breathing movement are original to this scene.
+
+Infant geometry: MakeHuman community, caucasian-male-baby.target,
+revision a8bc2d54ff0ac92e78ff71431b1023eda42bf482.
+https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets/macrodetails/caucasian-male-baby.target
+SHA-256 f970a2e354b70f8438508a884cd40a9b2ea5cbd24fa6b89a99071a30720c7417.
+The target's own header explicitly dedicates this asset to CC0.
+https://creativecommons.org/publicdomain/zero/1.0/
 
 
 31 / Lantern Village — photographic and motion credits

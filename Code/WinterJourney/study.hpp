@@ -18,6 +18,8 @@ inline void checkShow(const std::filesystem::path& dir){
     log<<"Four-hour accelerated route: "<<seeds.size()<<" unique chapter seeds, "<<kinds.size()<<" activity classes, "<<sets.size()<<" plates.\n";
     checkVisitors(log);
     JourneyClock c(524);c.settingSeconds=10;c.tick(9.99);check(!c.fading,"Hold shortened");c.tick(.02);check(c.fading,"Missed automatic fade");
+    JourneyClock yard(54);yard.now=yard.play({Story::Village,31,43});yard.tick(69.95);
+    check(!yard.fading,"Automatic timing cut the courtyard game short");
     auto next=c.incoming.card.seed;c.tick(1.3);double at=c.phase;c.settingSeconds=90;check(c.phase==at,"Retiming interrupted transition");
     c.cue();check(next==c.incoming.card.seed,"Repeated cue restarted fade");c.cut();check(c.now.card.seed==next&&!c.fading,"Failed cut");
     c.now={{Story::Quiet,29,43},12,8};c.call(Story::Yeti);c.call(Story::Bears);
@@ -176,6 +178,8 @@ inline void checkShow(const std::filesystem::path& dir){
         capture({{Story::Quiet,20,unsigned(k)},8.+3*k,0},"shore-water-"+std::to_string(k));
     }
     for(int k=0;k<4;k++)capture({{Story::Express,24,43},3.+10*k,0},"depot-work-"+std::to_string(k));
+    for(int k=0;k<5;k++)capture({{Story::Village,31,43},std::array<double,5>{5.2,12.4,44.5,57.4,61.1}[k],0},"yard-story-"+std::to_string(k));
+    capture({{Story::Elves,22,7},JourneyClock::elfStarSeated+9.,0},"full-dress-tree");
     unsigned fireSeed=0;while(visits({Story::Elves,22,0,fireSeed,lensFor(22)}).fire.z<=0)++fireSeed;
     for(int k=0;k<2;k++){
         Playing p{{Story::Elves,22,fireSeed},20.+.43*k,0};
@@ -219,6 +223,7 @@ inline void checkShow(const std::filesystem::path& dir){
         p.clock=31.;game.postcard(p,218);check(int(game.studio.print[0])==index,"Town name changed mid-visit");
     }
     check(signs.size()==12,"Missing Driftless town sign");
+    for(int k=0;k<49;k++)capture({{Story::Quiet,1,43},2.+k/24.,0},"yellowstone-"+std::to_string(k));
     for(int plate:{5,6,7,8,9,15,20})for(int k:{0,1})
         capture({{Story::Quiet,plate,43},2.+k/3.,0},"current-"+std::to_string(plate)+"-"+std::to_string(k));
     for(int shot:{0,1,2}){
@@ -317,10 +322,10 @@ inline void checkShow(const std::filesystem::path& dir){
     for(int centis:{214,590,876})capture({{Story::Nativity,4,43},centis/100.,0},"lamb-"+std::to_string(centis));
     game.backgroundLife=true;
     const std::array<Demo,13> cuts{{
-        {Story::ShoreSkate,20,8.},{Story::Sled,26,8.},{Story::Yeti,29,9.3},{Story::Express,24,13.},
-        {Story::Bears,23,19.09},{Story::Yeti,29,23.7},{Story::Quiet,20,7.},{Story::Village,31,16.3},
-        {Story::Village,31,25.1},{Story::Village,31,33.2},{Story::Elves,22,workshop::visitStart(5)+2.5},{Story::Elves,22,workshop::showTime(176.5f)},
-        {Story::Quiet,21,8.}}};
+        {Story::Quiet,1,6.},{Story::Sled,26,8.},{Story::Yeti,29,9.3},{Story::Market,25,48.5},
+        {Story::Nativity,4,5.9},{Story::Village,31,4.2},{Story::Village,31,25.1},{Story::Village,31,44.0},
+        {Story::Village,31,56.8},{Story::ShoreSkate,20,9.},{Story::Elves,22,workshop::visitStart(5)+2.5},{Story::Elves,22,workshop::showTime(176.5f)},
+        {Story::Elves,22,JourneyClock::elfStarSeated+9.}}};
     for(int n=0;n<36*int(cuts.size());n++){
         int k=n/36;int j=n%36;auto shot=cuts[k];
         auto shotSeed=[&](Demo d){return d.photo==3?10u:d.photo==23?23u:d.photo==22?fireSeed:d.photo==21?roofSeed:43u;};

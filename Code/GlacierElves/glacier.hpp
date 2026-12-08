@@ -50,8 +50,8 @@ inline void inspect(const std::filesystem::path& dir){
                     if(y<0||y>=600||(x>=0&&x<1280&&engine.iceFootprint[y*1280+x]<220))
                         throw std::runtime_error("Footstep outside the Glacier snow terrace");
                     ++grounded;
-                }else if(onLadder(t,w)&&climbing(t,w)>.99f){
-                    float level=climbing(t,w);float f=sat(2*(level-std::floor(level))-k);
+                }else if(onLadder(t,w)&&workLevel(clock,t,w)>.99f){
+                    float level=workLevel(clock,t,w);float f=sat(2*(level-std::floor(level))-k);
                     if(f==0||f==1){
                         auto socket=l.at((std::floor(level)+f)*rung,k?.062f:-.062f)+l.radial*.054f+V{0,.015f,0};
                         boots=std::max(boots,len(e.feet[k]-socket));

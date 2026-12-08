@@ -14,7 +14,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-VERSION = "1.4.3"
+VERSION = "1.4.4"
 ARCHES = ("arm64", "x86_64")
 SHADERS = (102,103,104,105,106,112,113,115,122,123,125,126,127,151)
 FRAMEWORKS = ("AppKit","Metal","MetalKit","QuartzCore","ImageIO","CoreGraphics","Foundation")
@@ -43,7 +43,7 @@ def bundle(path, executable, resources, saver):
         "CFBundleExecutable":executable.name,
         "CFBundleIdentifier":"com.github.BigSamYork.WinterPostcards."+("saver" if saver else "player"),
         "CFBundlePackageType":"BNDL" if saver else "APPL",
-        "CFBundleVersion":"14301", "CFBundleShortVersionString":VERSION, "LSMinimumSystemVersion":"13.0",
+        "CFBundleVersion":"14401", "CFBundleShortVersionString":VERSION, "LSMinimumSystemVersion":"13.0",
         "NSHighResolutionCapable":True,
         "NSHumanReadableCopyright":"See distribution-notices.txt in Contents/Resources."
     }
@@ -126,7 +126,7 @@ def build(exe, out):
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("exe",type=Path,help="path to the official 1.4.3 Windows player (read as data only)")
+    parser.add_argument("exe",type=Path,help="path to the matching official Windows player (read as data only)")
     parser.add_argument("--out",type=Path,default=HERE/"build")
     args=parser.parse_args()
     build(args.exe.resolve(),args.out.resolve())

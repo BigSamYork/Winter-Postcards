@@ -1,0 +1,14 @@
+Winter Postcards 1.4.4 | Nativity infant
+
+The head is fitted to MakeHuman's infant-age macro, not a photograph of an
+identifiable child or an adult face pasted onto the crib. The facial mesh,
+UVs, photographic skin and brown-eye material are adapted from the same
+CC0 MakeHuman system assets credited elsewhere in this distribution.
+The linen, placement and breathing movement are original to this scene.
+
+Infant geometry: MakeHuman community, caucasian-male-baby.target,
+revision a8bc2d54ff0ac92e78ff71431b1023eda42bf482.
+https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets/macrodetails/caucasian-male-baby.target
+SHA-256 f970a2e354b70f8438508a884cd40a9b2ea5cbd24fa6b89a99071a30720c7417.
+The target's own header explicitly dedicates this asset to CC0.
+https://creativecommons.org/publicdomain/zero/1.0/

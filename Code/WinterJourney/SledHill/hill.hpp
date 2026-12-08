@@ -9,139 +9,167 @@ inline bool active(const Scene& s){return s.story==Story::Sled&&s.plate==26&&!s.
 inline float beat(float t,float a,float b){return ease((t-a)/(b-a));}
 struct Frame {
     V at;float yaw,scale;
-    V point(V p)const{return at+ry(yaw)(p*scale);} // Rider axes: across, up, forward.
+    V point(V p)const{return at+ry(yaw)(p*scale);} // across, up, downhill
 };
 inline Frame route(const Scene& s,int lane,float u){
-    auto ground=[&](float v){
-        float x=lane?mix(1490.f,-220.f,v):mix(1520.f,-250.f,v);
-        float y=lane?438+9*v+2.6f*std::sin(pi*v):541+40*v+4.4f*std::sin(pi*v);
-        return s.cam.ground(x,y);
-    };
-    return {ground(u),town::yawTo(ground(u+.0005f)-ground(u-.0005f)),lane?.67f:.94f};
+    // The t8 grooves and Village child already go from upper left to lower
+    // right. Use two parallel-to-traffic, separated WORLD snow corridors.
+    V a=lane?s.cam.ground(-225,392.35f):s.cam.ground(-165,541);
+    V b=lane?s.cam.ground(1500,451):s.cam.ground(905,564);
+    return {mix(a,b,u),town::yawTo(b-a),lane?.70f:.86f};
 }
-constexpr float frontPeriod=17.8f,rearPeriod=22.4f,stop=3.55f,board=5.50f;
-constexpr float jogStride=.79f,marshalStride=1.07f;
-struct Clock {float t;bool jog;};
+constexpr double rearPeriod=10.8,frontPeriod=3*rearPeriod;
+constexpr float mount=3.70f,board=5.30f,brakeEnd=9.80f,off=11.85f,tow=15.25f,crest=28.70f;
+constexpr float jogStride=.70f,walkStride=.85f,marshalStride=1.07f;
+struct Clock {float t;int64_t lap;};
+inline Clock clock(double at,double launch,double period){
+    double lap=std::floor((at-launch)/period);
+    return {float((at-launch)-lap*period),int64_t(lap)};
+}
 inline Clock frontClock(const Scene& s,double at){
-    double lap=std::floor(at/frontPeriod);
-    return {float(at-lap*frontPeriod),((int64_t(lap)+int(s.seed&1))&1)==0};
+    auto c=clock(at,-2.70+.10*(town::hash(s.seed)%5),frontPeriod);c.t-=3;return c;
 }
-inline float rearClock(const Scene& s,double at){return vp::phase(at+3.1+(s.seed%5)*.81,rearPeriod);}
-inline Frame front(const Scene& s,Clock c){
+inline Clock rearClock(const Scene& s,double at){return clock(at,3.8+.10*(town::hash(s.seed^53)%5),rearPeriod);}
+inline bool jog(const Scene& s,Clock c){return !((uint32_t(c.lap)+s.seed)&1);}
+inline unsigned rider(const Scene& s,Clock c){
+    uint32_t key=town::hash(s.seed^0x72696465u),slot=uint32_t(c.lap)+(key&1);
+    constexpr unsigned neighbors[]={6,1,0};
+    return slot&1?neighbors[((slot>>1)+key/8)%3]:town::Claudia;
+}
+inline unsigned backRider(const Scene& s,Clock c){
+    constexpr unsigned friends[]={va::PineBuyer,va::DriverActor,va::Guest,va::TrailHanger,va::Clerk};
+    int i=int(c.lap%5)+int(town::hash(s.seed^0x746f7073u)%5);
+    return friends[(i+5)%5];
+}
+inline Frame front(const Scene& s,float t){
+    // The handoff happens beyond even a standing adult's long cast shadow.
+    constexpr float backstage=-.315f,runout=.9985f;
     float u;
-    if(c.jog){
-        // The gliding sled slows beside its runner; both are stationary through boarding.
-        float end=1-sat(c.t/stop),v=sat((c.t-board)/9.35f);
-        u=.282f*(1-end*end)+.718f*v*v*(2-v);
-    }else{
-        float v=sat((c.t-.28f)/13.1f);u=v*(.64f+.36f*v);
+    if(t<-2)u=backstage+.0525f*sat(t+3)*sat(t+3);
+    else if(t<4.6f)u=.0525f+.105f*(t-1);
+    else if(t<7){float a=t-4.6f;u=.4305f+a*(.105f+.5f*(.17f-.105f)*a/2.4f);}
+    else if(t<brakeEnd){float a=sat((brakeEnd-t)/(brakeEnd-7));u=runout-.238f*a*a;}
+    else{
+        // Empty sled is hauled stern-first by the aft crosspiece. It never
+        // turns, changes lane, or runs downhill while the rider is on foot.
+        constexpr float ramp=.90f,span=crest-tow;
+        float a=std::clamp(t-tow,0.f,span),b=span-a;
+        float haul=a<ramp?.5f*a*a/ramp:b<ramp?span-ramp-.5f*b*b/ramp:a-.5f*ramp;
+        u=mix(runout,backstage,haul/(span-ramp));
     }
-    return route(s,0,u);
+    return route(s,0,u/runout);
 }
 inline Frame rear(const Scene& s,float t){
-    float a=1-sat(t/4.55f),b=sat((t-6.75f)/8.8f);
-    return route(s,1,.415f*(1-a*a)+.585f*b*b*(2-b));
+    // Every wrap is behind the side mattes. No stopped rider reverses here.
+    float u=sat(t/9.65f);return route(s,1,u*(.82f+.18f*u));
 }
-inline town::Path jogging(const Scene& s,float t){
-    auto f=front(s,{std::clamp(t,0.f,stop),true});
-    return {f.point({.61f,0,-.045f}),f.yaw};
+constexpr V seat{0,0,-.265f},flank{-.58f,0,-.265f},cleat{-.252f,.098f,-.61f};
+constexpr float loadedChord=1.16f;
+inline V deck(int k){return {k?-.122f:.124f,.087f,k?.126f:.167f};}
+inline V towGlove(unsigned id){
+    float h=town::joints[id][2].y*.585f-cleat.y;
+    return cleat+V{-.032f,h,-std::sqrt(loadedChord*loadedChord-h*h-.032f*.032f)};
 }
-inline float jogHold(float touch){return mix(.39f,.58f,beat(touch,1.95f,stop-.24f));}
-inline V jogSole(const Scene& s,float t,int k,float size){
-    float cycle=t/jogStride+.5f*k,phase=cycle-std::floor(cycle);
-    float touch=t-phase*jogStride;
+inline town::Path walkingPath(const Scene& s,unsigned id,float t){
+    auto f=front(s,t);
+    V g=towGlove(id),lead{g.x-.20f,0,g.z-.16f};
+    float walk=beat(t,off+.12f,tow-.20f),turn=beat(t,off+.01f,off+1.62f);
+    return {f.point(mix(flank,lead,walk)),f.yaw-pi*turn};
+}
+inline float jogHold(float touch){return mix(.33f,.58f,beat(touch,mount-.30f,mount));}
+inline V jogSole(const Scene& s,float t,int k){
+    float cycle=t/jogStride+.5f*k,phase=cycle-std::floor(cycle),touch=t-phase*jogStride;
     auto strike=[&](float at){
-        auto p=jogging(s,at+.50f*jogHold(at)*jogStride);
-        return p.p+ry(p.yaw)({(k?-.134f:.134f)*size,0,0});
+        auto f=front(s,at+.50f*jogHold(at)*jogStride);
+        return f.point(flank+V{k?-.117f:.117f,0,0});
     };
-    // At speed each single-support interval is < half a stride: there
-    // really is a brief flight, rather than a sped-up walking pose.
-    float stance=jogHold(touch),sw=sat((phase-stance)/(1-stance));
+    float sw=sat((phase-jogHold(touch))/(1-jogHold(touch)));
     V a=strike(touch),b=strike(touch+jogStride),foot=mix(a,b,ease(sw));
-    foot.y+=std::min(.15f*size,.29f*len(b-a))*std::sin(pi*sw);return foot;
+    foot.y+=std::min(.12f,.29f*len(b-a))*std::sin(pi*sw);return foot;
 }
-inline town::Rig claudia(const Scene& s,Clock c,const Frame& f){
-    const float t=c.t,seat=c.jog?beat(t,stop+.34f,board-.06f):1.f;
-    const float move=c.jog?beat(t,stop+.10f,board-.23f):1.f;
-    // Inside boot boards first, outside boot pushes off the snow. The pelvis
-    // shifts onto the rear cushion only AFTER the inside sole has purchase.
-    V root=mix(V{.61f,0,-.045f},V{0,0,-.265f},move);
-    town::Rig r(town::Claudia,f.point(root),f.yaw,f.scale);
+inline V lifted(V a,V b,float u,float rise){V p=mix(a,b,u);p.y+=rise*std::sin(pi*u);return p;}
+inline town::Rig foreground(const Scene& s,Clock c){
+    float t=c.t;auto f=front(s,t);unsigned id=rider(s,c);
+    bool running=jog(s,c);
+    float aboard=(running?beat(t,mount,board):1.f)*(1-beat(t,brakeEnd,off));
+    auto walk=[&](float at){return walkingPath(s,id,at);};
+    auto p=walk(t);town::Rig r(id,mix(p.p,f.point(seat),aboard),p.yaw,f.scale);
     V feet[2];
     for(int k=0;k<2;k++){
-        V onDeck=f.point({k?-.125f:.127f,.087f,k?.126f:.167f});
-        if(!c.jog||t>=board)feet[k]=r.local(onDeck);
-        else if(t<stop)feet[k]=r.local(jogSole(s,t,k,f.scale));
-        else{
-            float q=k?beat(t,stop+.05f,stop+.92f):beat(t,stop+.90f,board-.02f);
-            V from=jogSole(s,stop,k,f.scale),p=mix(from,onDeck,q);
-            p.y+=f.scale*(k?.212f:.173f)*std::sin(pi*q);feet[k]=r.local(p);
+        V target=f.point(deck(k)),plant;
+        if(t>=brakeEnd){
+            float q=k?beat(t,brakeEnd,brakeEnd+.96f):beat(t,brakeEnd+.96f,off);
+            plant=town::step(walk,t,k,walkStride,.108f*f.scale);
+            target=lifted(target,plant,q,.145f*f.scale);
+        }else if(running&&t<board){
+            // Inside boot boards first; the other keeps jogging alongside
+            // the gently moving deck until its own last strike.
+            float lift=k?mount+.90f:mount,land=k?board:mount+.69f;
+            plant=jogSole(s,std::min(t,lift),k);
+            target=lifted(plant,target,beat(t,lift,land),.14f*f.scale);
         }
+        feet[k]=r.local(target);
     }
-    float rhythm=std::sin(2*pi*t/jogStride),joggingNow=(c.jog?1.f:0.f)*(1-beat(t,2.1f,stop));
-    float glance=.21f+.32f*(.5f+.5f*std::cos(.78f*t+.31f*(s.seed%7)));
-    auto& j=town::joints[town::Claudia];
-    constexpr float seatedHip=.256f;
-    float deep=j[3].y-j[17].y+.087f-seatedHip;
-    r.begin(feet[0],feet[1],mix(.047f,deep,seat),mix(.15f,.12f+.043f*std::sin(t*2.7f),seat),
-            .17f*seat+.052f*rhythm*joggingNow,glance,.037f+.036f*std::sin(t*.72f),.42f*rhythm*joggingNow);
+    float jogBeat=running?(1-beat(t,mount,board))*std::sin(2*pi*t/jogStride):0;
+    float speed=t>=off?sat(len(walk(t+.04f).p-walk(t-.04f).p)/.065f):0;
+    float stride=jogBeat+town::walkBeat(t,walkStride,speed);
+    auto& j=town::joints[id];float deep=j[3].y-j[17].y+.087f-.256f;
+    r.begin(feet[0],feet[1],mix(.059f,deep,aboard),.115f+.05f*speed,.085f*aboard+.035f*stride,
+            .18f+.23f*std::cos(.78f*t+.31f*(s.seed%7)),.024f*std::sin(t*.72f),.34f*stride);
     for(int k=0;k<2;k++){
-        float side=k?-1.f:1.f;
-        V riding={side*.163f,.56f+.022f*std::sin(2.4f*t+k),.33f};
-        V walking=r.walkHand(k,town::walkBeat(t,jogStride,joggingNow));
-        // The inside mitten keeps the cord when jogging, the free arm swings.
-        if(k)walking=r.shoulder(k)+V{-.081f,-.35f,.208f};
-        r.palm(k,mix(walking,riding,seat));
+        V riding={k?-.163f:.163f,.53f+.019f*std::sin(t*2.7f+k),k?.025f:.31f};
+        V hand=mix(r.walkHand(k,stride),riding,aboard);
+        if(t>=brakeEnd&&k)hand=mix(hand,r.local(f.point(towGlove(id))),beat(t,off+.80f,tow-.16f));
+        r.palm(k,hand);
     }
     return r;
 }
 inline town::Path marshalPath(const Scene& s,float t){
-    float local=rearClock(s,t);
+    float local=rearClock(s,t).t;
     float walk=beat(local,.25f,3.65f)*(1-beat(local,7.15f,10.64f));
-    auto p=s.cam.ground(699+57*walk,412+6.6f*walk);
-    return {p,town::yawTo(s.cam.ground(858,442)-p)};
+    auto p=s.cam.ground(699+57*walk,405+1.6f*walk);
+    return {p,town::yawTo(s.cam.ground(858,431)-p)};
 }
 inline town::Rig marshal(const Scene& s,float t){
-    float local=rearClock(s,t);
+    float local=rearClock(s,t).t;
     auto path=[&](float a){return marshalPath(s,a);};
     auto spot=path(t);town::Rig r(5,spot.p,spot.yaw,.66f);
     float speed=sat(len(path(t+.04f).p-path(t-.04f).p)/.072f);
     float arm=town::walkBeat(t,marshalStride,speed);
     r.begin(r.local(town::step(path,t,0,marshalStride,.091f)),
             r.local(town::step(path,t,1,marshalStride,.091f)),.042f,.047f,.047f*arm,
-            -.15f+.49f*beat(local,6.2f,9.4f)*(1-beat(local,10,14)),.022f*std::sin(.81f*t),.30f*arm);
+            -.15f+.49f*beat(local,6.2f,9.4f)*(1-beat(local,10,10.65f)),.022f*std::sin(.81f*t),.30f*arm);
     float give=beat(local,4.35f,5.25f)*(1-beat(local,7.40f,8.45f));
     r.palm(0,mix(r.walkHand(0,arm),r.shoulder(0)+V{.29f,.19f+.047f*std::sin(4.5f*t),.175f},give));
     r.palm(1,r.walkHand(1,arm));return r;
 }
-inline void cord(std::vector<Draw>& out,V hand,V bow,float size){
-    V sag=mix(hand,bow,.49f)+V{0,-.063f*size,0};
+inline void cord(std::vector<Draw>& out,V hand,V bow,float slack){
+    V sag=mix(hand,bow,.50f)+V{0,-slack,0};
     vp::line(out,va::Cord,hand,sag);vp::line(out,va::Cord,sag,bow);
 }
 inline void perform(const Scene& s,std::vector<Draw>& out){
     if(!active(s)||s.time<0)return;
-    float t=float(s.time),back=rearClock(s,s.time);
-    Frame b=rear(s,back);
+    Clock rc=rearClock(s,s.time);Frame b=rear(s,rc.t);
     vp::solid(out,va::Toboggan,b.at,b.yaw-pi*.5f,b.scale);
-    auto friendRider=vp::seated(va::PineBuyer,b.point({0,0,-.255f}),b.yaw,.15f,.087f,
-                                .10f+.027f*std::sin(t*1.7f),-.26f-.23f*beat(back,4.4f,5.8f),t,-.08f);
-    friendRider.scale=b.scale;
-    float reply=beat(back,4.9f,5.65f)*(1-beat(back,6.5f,7.12f));
+    auto passenger=vp::seated(backRider(s,rc),b.point(seat),b.yaw,.15f,.087f,
+                              .10f+.027f*std::sin(rc.t*1.7f),-.26f,rc.t,-.08f);
+    passenger.scale=b.scale;
     for(int k=0;k<2;k++){
         float side=k?-1.f:1.f;
-        vp::arm(friendRider,k,mix(V{side*.162f,.58f,.33f},V{-.28f,1.02f,.21f},k?reply:0));
+        vp::arm(passenger,k,{side*.162f,.58f,.33f});
+        cord(out,vp::grip(passenger,k),b.point({side*.237f,.392f,.66f}),.053f*b.scale);
     }
-    cord(out,vp::grip(friendRider,0),b.point({.237f,.392f,.66f}),b.scale);
-    friendRider.shadow=false;out.push_back(friendRider);
-    marshal(s,t).emit(out);
-    Clock c=frontClock(s,s.time);Frame f=front(s,c);
+    passenger.shadow=false;out.push_back(passenger);
+    marshal(s,float(s.time)).emit(out);
+    Clock c=frontClock(s,s.time);Frame f=front(s,c.t);
     vp::solid(out,va::Toboggan,f.at,f.yaw-pi*.5f,f.scale);
-    auto r=claudia(s,c,f);
-    for(int k=0;k<2;k++){
-        V tip=r.tip[k];
-        if(!k&&c.jog)tip=mix(f.point({.20f,.172f,-.11f}),tip,beat(c.t,stop+.40f,board-.05f));
-        cord(out,tip,f.point({k?-.237f:.237f,.392f,.66f}),f.scale);
-    }
-    r.emit(out); // The caller subsequently adds the visit's matching black garment.
+    auto r=foreground(s,c);
+    // Bow cord settles onto the cushion on dismount. The other mitten
+    // retains the near aft lashing; the empty sled is pulled tail first.
+    float stow=beat(c.t,brakeEnd,off);
+    V bowEnd=mix(r.tip[0],f.point({.14f,.155f,-.14f}),stow);
+    cord(out,bowEnd,f.point({.237f,.392f,.66f}),.049f*f.scale);
+    cord(out,r.tip[1],f.point(cleat),mix(.060f,.011f,beat(c.t,off,tow))*f.scale);
+    r.emit(out); // Caller dresses the one actual Claudia, not her stand-ins.
 }
 }

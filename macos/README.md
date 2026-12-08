@@ -30,7 +30,7 @@ organization's approved process. [Apple's guidance](https://support.apple.com/en
 
 Use Xcode with Apple's macOS SDK and Metal compiler, Python 3, zlib from the
 system SDK, and the two build-only shader tools shown below. In the repository
-root, with the [official 1.4.3 Windows EXE](https://github.com/BigSamYork/Winter-Postcards/releases/download/v1.4.3/WinterPostcards.exe)
+root, with the [official 1.4.4 Windows EXE](https://github.com/BigSamYork/Winter-Postcards/releases/download/v1.4.4/WinterPostcards.exe)
 saved in Downloads:
 
 ```sh
@@ -51,3 +51,9 @@ ScreenSaver.framework principal class and exercises the live renderer.
 The [native build workflow](../.github/workflows/macos.yml) builds on Intel
 and tests the same archives on Apple silicon. The existing [software and
 artwork terms](../ASSET-NOTICES.md) also apply on Mac.
+
+Maintainers can run that workflow manually against the published Windows
+release tag with **publish** selected. The release step checks the archived
+digests and does not replace existing downloads. If GitHub cannot allocate
+an ARM runner, an Intel-tested universal build is labeled as a preview;
+an actual renderer or bundle test failure prevents publication.

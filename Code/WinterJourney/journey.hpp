@@ -296,7 +296,7 @@ struct Journey:workshop::Glacier{
             bindTarget(final,w,h);ID3D11ShaderResourceView* layers[]={plate.color.Get(),plate.mask.Get(),reflection.srv.Get(),shade.srv.Get(),people.srv.Get()};
             ctx->PSSetShaderResources(10,1,hearth.GetAddressOf());
             if(s.plate==21)ctx->PSSetShaderResources(13,1,townSign.GetAddressOf());
-            if((s.plate>=6&&s.plate<=9)||s.plate==15||s.plate==20)ctx->PSSetShaderResources(12,1,riverField.GetAddressOf());
+            if(s.plate==1||(s.plate>=6&&s.plate<=9)||s.plate==15||s.plate==20)ctx->PSSetShaderResources(12,1,riverField.GetAddressOf());
             if(c.story==Story::ShoreSkate)ctx->PSSetShaderResources(15,1,shoreIce.GetAddressOf());
             ctx->PSSetShaderResources(0,5,layers);quad(icePS.Get());ctx->OMSetRenderTargets(0,nullptr,nullptr);
         }

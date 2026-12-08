@@ -2,7 +2,7 @@
 
 Winter Postcards is a silent, offline holiday show and Windows screensaver. A family of polar bears plays on the ice, skaters circle a forest pond, and Santa crosses a canyon above a moving river. The player shuffles 30 photographic settings and keeps the animation moving through scene changes.
 
-**[Windows player (.exe)](https://github.com/BigSamYork/Winter-Postcards/releases/download/v1.4.3/WinterPostcards.exe)** · **[Windows screensaver (.scr)](https://github.com/BigSamYork/Winter-Postcards/releases/download/v1.4.3/WinterPostcards.scr)**. Download either file directly; there is no ZIP to extract. Double-click the EXE to play, or right-click the SCR and select **Install**. No internet connection or speakers are needed for playback. Requires Windows 10/11 x64 and a Direct3D 11 feature-level 11.0 hardware driver.
+**[Windows player (.exe)](https://github.com/BigSamYork/Winter-Postcards/releases/download/v1.4.4/WinterPostcards.exe)** · **[Windows screensaver (.scr)](https://github.com/BigSamYork/Winter-Postcards/releases/download/v1.4.4/WinterPostcards.scr)**. Download either file directly; there is no ZIP to extract. Double-click the EXE to play, or right-click the SCR and select **Install**. No internet connection or speakers are needed for playback. Requires Windows 10/11 x64 and a Direct3D 11 feature-level 11.0 hardware driver.
 
 **[Mac player (.app ZIP)](https://github.com/BigSamYork/Winter-Postcards/releases/download/macos-v1.4.3-1/WinterPostcards-macOS-universal-player.zip)** · **[Mac screensaver (.saver ZIP)](https://github.com/BigSamYork/Winter-Postcards/releases/download/macos-v1.4.3-1/WinterPostcards-macOS-universal-screensaver.zip)**. Universal builds for Apple silicon and Intel, macOS 13 or later with Metal. Extract only the one you want. The Mac bundles are ad-hoc signed, not notarized. See [Mac installation, controls and build instructions](macos/README.md).
 
@@ -19,6 +19,8 @@ Winter Postcards is a silent, offline holiday show and Windows screensaver. A fa
 
 Use `/w` to open a window or `/garage` to start the full-screen projector layout. Scenes can recur; the player does not shut down at four hours. The program and screensaver each contain the full show and the software and media notices.
 
+In [1.4.4](https://github.com/BigSamYork/Winter-Postcards/releases/tag/v1.4.4), the elves decorate the fir all the way down with glass, ribbon, candy canes, bells and 202 lamps. Yellowstone's waterfall drops into moving mist and the river follows the canyon bends. The meadow fire sits on a distant snow shelf and the shoppers have separate routes. Watch the builders crouch to roll snow, admire their snowman and start a playful snowball fight. All sleds descend the same way; a rider who stops hauls the sled back uphill. The baby in the manger has a photo-textured face on infant-age geometry.
+
 In [1.4.3](https://github.com/BigSamYork/Winter-Postcards/releases/tag/v1.4.3), watch the neighbors build a snowman outside the brick houses, Claudia ride the sledding hill, and elves decorate the rebuilt station cabin. Superior Shore can appear as open water or as a frozen skating scene with a different cast. Walkers take quieter steps and occasionally glance, blink and smile. The owl banks into broader turns and the Yeti can top the meadow firs as well as the Cathedral ones.
 
 In 1.4.2 the Banff pedestrians and Candle & Clove shoppers stay on the street and turn at the foreground junction. The snowy owl climbs while flapping and descends while gliding. At Lantern Court, the door-height snowball players can run, duck, fall and get back up; their boots leave tracks. The mother bear wears a Santa hat and her cubs have different Christmas sweaters. The Yeti places a star on each Cathedral fir and leaves them there. At Glacier, the elves install 24 ornaments and 14 strands of nine lights on the taller tree. A campfire sometimes burns on the left, and the automatic fade waits for the finished tree's 30-second light show.
@@ -27,7 +29,7 @@ Claudia's winter model has defined cheekbones, a stronger jaw, blue-grey eyes an
 
 ## Build the player
 
-This repository contains the C++17 player, HLSL shaders, animation rigs, and native scene checks. Original photography, raw art projects, and large runtime packs are not stored in Git. To rebuild with the same art, restore the packed resources locally from the **official 1.4.3 EXE**. The restore tool checks its SHA-256 and reads it as data; it does not run the downloaded program.
+This repository contains the C++17 player, HLSL shaders, animation rigs, and native scene checks. Original photography, raw art projects, and large runtime packs are not stored in Git. To rebuild with the same art, restore the packed resources locally from the **official 1.4.4 EXE**. The restore tool checks its SHA-256 and reads it as data; it does not run the downloaded program.
 
 On Windows x64, install Visual Studio C++ Build Tools (MSVC x64), a Windows SDK with `fxc.exe` and `rc.exe`, and Python 3 for the restore step. From the repository root:
 
@@ -37,7 +39,7 @@ py -3 .\tools\restore_assets.py "C:\Downloads\WinterPostcards.exe"
 .\out\WinterPostcards.exe /w
 ```
 
-Select the EXE from the **1.4.3 release**, not an unrelated EXE or your own rebuild. Only runtime artwork is restored; every shader is compiled from source. `build.cmd` also runs the parcel handoff check. Compiler and SDK versions can affect binary hashes. Python is not a playback requirement.
+Select the EXE from the **1.4.4 release**, not an unrelated EXE or your own rebuild. Only runtime artwork is restored; every shader is compiled from source. `build.cmd` also runs the parcel handoff check. Compiler and SDK versions can affect binary hashes. Python is not a playback requirement.
 
 ## Licensing
 

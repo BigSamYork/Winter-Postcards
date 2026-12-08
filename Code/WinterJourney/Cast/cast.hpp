@@ -129,6 +129,7 @@ inline void nativity(const Scene& s,std::vector<Draw>& out){
     auto offset=[&](V p){return center+p*scale;};
     prop(out,12,center,scale);auto& crib=prop(out,11,offset({0,0,.23f}),scale);
     crib.pose.bones[1].offset.y=.0028f*(1+std::sin(t*2.43f));
+    V pillow{.145f,.504f,.011f};crib.pose.bones[2]=attach(pillow,pillow+crib.pose.bones[1].offset,ry(.021f*std::sin(.41f*t)));
     Rig mary(3,offset({-.49f,0,-.01f}),.73f,scale);
     mary.begin({.095f,0,.21f},{-.11f,0,.16f},.43f,.29f+.035f*std::sin(t*.24f),.06f,.31f,.42f,.12f);
     float soothe=.5f-.5f*std::cos(t*.48f);

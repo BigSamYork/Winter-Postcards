@@ -1,9 +1,16 @@
 #include "../RibbonRink/rink.hlsl"
+#include "Build/show_clock.inc"
 #ifdef WINTER_COMBINED
 #include "../WinterJourney/Tracks/yeti.hlsli"
 #endif
 
 Hit forestVS(Vertex v){
+    // Reject inactive carried/committed skins before the joint transforms. All
+    // vertices of a primitive have the same interval. Keep the PS test too:
+    // cameo actors are drawn through the shared postcard vertex shader.
+    if(drawInfo.y==2 && v.uv.y>1.5 && (viewport.x<v.uv.x||viewport.x>=v.uv.y)){
+        Hit hidden=(Hit)0;hidden.pos=float4(-4,-4,2,1);return hidden;
+    }
     Hit o=actorVS(v);
     int mat=(int)drawInfo.x;
     if(o.world.y < -6){o.pos=float4(-4,-4,2,1);return o;}
@@ -25,7 +32,7 @@ float4 forestPS(Hit i):SV_Target{
     // Both endpoints of an interval are authored into each complete
     // piece. The moving and committed skins exchange at exactly one
     // instant on every pass (including shadows and the cameo camera).
-    if(who==2 && i.uv.y>1.5 && (m==23||m==24||m==25||m==54||(m>=30&&m<44)||(m>=56&&m<70))){
+    if(who==2 && i.uv.y>1.5 && (m==23||m==24||m==25||m==54||(m>=30&&m<44)||(m>=56&&m<70)||(m>=72&&m<=78))){
         if(viewport.x<i.uv.x||viewport.x>=i.uv.y)discard;
         if(viewport.w==100&&(m==24||m==54))discard;
         if(viewport.w==101&&m>=56&&m<70)discard;
@@ -78,7 +85,7 @@ float4 forestPS(Hit i):SV_Target{
 #ifdef WINTER_COMBINED
         float circuit=floor(i.local.y*4.)+.61*floor(i.local.x*3);
         glint=.77+.28*sin(viewport.x*.97+circuit*2)+.08*sin(viewport.x*3.03+circuit)+.34*pow(saturate(cos(viewport.x*1.43-circuit)),9);
-        float t=viewport.x-236.65;
+        float t=viewport.x-WORKSHOP_BLINK;
         if(t>=0){
             float beat=sin(t*3.3-.85*circuit)+.43*sin(t*1.65+circuit*.47);
             float pulse=smoothstep(-.32,.37,beat);
@@ -90,6 +97,12 @@ float4 forestPS(Hit i):SV_Target{
         return float4(lerp(float3(1.5,.51,.10),float3(1.65,1.05,.44),warm)*glint,1);
     }
     bool extra=m>=56&&m<70;
+    if(m==72)base=float3(.40,.016,.027);
+    if(m==73)base=float3(.70,.40,.093);
+    if(m==74)base=float3(.68,.012,.024);
+    if(m==75)base=float3(.89,.82,.65);
+    if(m==77)base=float3(.55,.029,.045);
+    if(m==78)base=float3(.035,.36,.25);
     if((m>=30&&m<44)||extra){
         uint choice=((uint)(extra?m-54:m-30)+(uint)viewport.y)&3u;
         base=choice==0?float3(.48,.027,.037):choice==1?float3(.57,.31,.07):choice==2?float3(.064,.31,.27):float3(.44,.52,.58);
@@ -101,12 +114,14 @@ float4 forestPS(Hit i):SV_Target{
     float3 lit=base*cavity*(amb+float3(1.22,.84,.50)*lambert);
     if(m==0)lit=base*(amb*.92+float3(1.12,.74,.52)*lambert);
     float fres=pow(1-saturate(dot(n,v)),3);
-    if((m>=30&&m<=44)||extra||m==15||m==25){
+    if((m>=30&&m<=44)||extra||m==15||m==25||m==73||m==77||m==78){
         float3 reflection=skyColor(reflect(-v,n));
         lit=lit*.53+reflection*(.38+.34*fres)*lerp(base,1,.42)+float3(1,.81,.49)*pow(saturate(dot(n,halfV)),58)*1.6;
         if(m==44)lit+=base*.16;
     }else{
         lit+=float3(.86,.67,.46)*pow(saturate(dot(n,halfV)),m==2?43.:20.)*(m==0?.046:m==2?.10:.018);
+        if(m==72)lit+=float3(.28,.047,.049)*(.15+.85*fres);
+        if(m==74||m==75)lit+=float3(.9,.75,.66)*pow(saturate(dot(n,halfV)),34)*.35;
         if(m==1||m==8||m==7)lit+=float3(.045,.035,.026)*fres*lambert;
     }
 #ifdef WINTER_COMBINED
@@ -116,6 +131,7 @@ float4 forestPS(Hit i):SV_Target{
     float range=length(i.world.xz-float2(2.11672,-8.23171));
     lit=lit*float3(.32,.39,.54)+base*float3(.40,.20,.061)*lamps*exp(-range*1.48);
     if(m==44)lit+=base*float3(.32,.22,.08);
+    if(m>=72&&m<=78)lit+=base*float3(.25,.125,.055)*lamps;
 #endif
     return float4(lit,1);
 }
@@ -140,7 +156,7 @@ float4 forestComposite(Quad i):SV_Target{
     float3 color=bg*(1-people.a)+people.rgb;
     float dissolve=1;
 #ifndef WINTER_COMBINED
-    dissolve=smoothstep(0,1.1,viewport.x)*(1-smoothstep(246.3,248,viewport.x));
+    dissolve=smoothstep(0,1.1,viewport.x)*(1-smoothstep(WORKSHOP_CYCLE-1.7,WORKSHOP_CYCLE,viewport.x));
 #endif
     return float4(color*dissolve,1);
 }

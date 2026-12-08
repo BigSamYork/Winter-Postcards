@@ -45,7 +45,9 @@ inline Customer customer(const Scene& s,V c,const FairRound& r,int i){
     int side=r.busy?(i==0?-r.side:r.side):r.side*(i==1?-1:1);
     V stop=c+V{.67f,0,.32f},wait1=stop+V{r.side*.63f,0,1.33f},wait2=stop+V{r.side*1.23f,0,2.38f};
     // Depart via a separate foreground aisle, not back through the waiting people.
-    int exitSide=r.busy?-r.side:-side;
+    // On staggered quiet sales the following customer arrives from the
+    // other end. Return to this buyer's own side instead of meeting them head-on.
+    int exitSide=r.busy?-r.side:side;
     V entryMark=r.busy&&i?(i==1?wait1:wait2):stop;
     AvenueTurn inbound(s.cam,entryMark,side>0?822.f:498.f,side);
     AvenueTurn outbound(s.cam,stop,exitSide>0?915.f:413.f,exitSide);

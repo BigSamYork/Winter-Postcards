@@ -38,43 +38,46 @@ inline Batch batch(const Scene& s){
     auto cam=s.cam;b.focal=cam.focal;b.horizon=cam.horizon;b.eye=cam.eye;
     for(int lane=0;lane<2;lane++){
         constexpr double life=8.5,dt=.32;
-        auto sample=[&](double t){return lane?rear(s,rearClock(s,t)):front(s,frontClock(s,t));};
-        auto segment=[&](V a,V end,float size,float age){
-            V d=end-a;float span=len(d);
-            if(span<.001f||span>2.9f)return; // stationary stroke or the off-picture wrap
-            stamp(b,cam,(a+end)*.5f,d*(1/span),span*.5f,size,1-beat(age,3.f,float(life)),0);
+        auto sample=[&](double t){return lane?rear(s,rearClock(s,t).t):front(s,frontClock(s,t).t);};
+        auto segment=[&](Frame a,Frame end,float age){
+            V axis=ry(end.yaw)({0,0,1});
+            float travel=dot(end.at-a.at,axis);
+            if(lane&&travel<-.001f)return; // Far lane wraps entirely outside the picture.
+            float tail=std::min(travel,0.f)-.78f*a.scale,nose=std::max(travel,0.f)+.44f*a.scale;
+            stamp(b,cam,a.at+axis*(.5f*(tail+nose)),axis,.5f*(nose-tail),a.scale,1-beat(age,3.f,float(life)),0);
         };
-        // Sweep the trailing edge of the two steel skegs, then add the
-        // current steel contact patch out to its front. Nothing is drawn in
-        // front of the runner, and a card cut cannot import the previous lap.
+        // Union of the actual steel patches, including reverse travel and
+        // stationary load. There are no contacts from before the card cut.
         double t=std::max(0.,s.time-life);auto last=sample(t);
         while(t<s.time){
             double next=std::min(s.time,(std::floor(t/dt+1e-8)+1)*dt);auto f=sample(next);
-            segment(last.point({0,0,-.78f}),f.point({0,0,-.78f}),f.scale,float(s.time-next));
+            segment(last,f,float(s.time-next));
             last=f;t=next;
         }
-        segment(last.point({0,0,-.78f}),last.point({0,0,.44f}),last.scale,0);
     }
-    for(int who=0;who<2;who++){
+    for(int who=0;who<3;who++){
         constexpr float life=6.4f;
         Clock c=frontClock(s,s.time);
-        // Jog strikes use the local approach clock of this pass;
-        // the marshal uses the card clock. Never project a deck boot as snow.
-        double origin=who?0.:s.time-c.t;
-        double end=s.time-origin,begin=std::max(0.,s.time-life-origin);
-        if(!who&&(!c.jog||begin>stop))continue;
-        double step=who?marshalStride:jogStride,stance=.58*step;
+        // Walk/dismount and jog use this sled's local gait; the steward's
+        // footprints use the uninterrupted card clock. The lap seam is offstage.
+        double origin=who==2?0.:s.time-c.t;
+        double end=s.time-origin,begin=std::max(0.,s.time-life)-origin;
+        double step=who==2?marshalStride:who?walkStride:jogStride,stance=.60*step;
+        if(!who&&!jog(s,c))continue;
         for(int foot=0;foot<2;foot++){
-            double off=.5*foot;
-            auto first=int64_t(std::ceil((begin-stance)/step+off)),last=int64_t(std::floor(end/step+off));
+            double lo=std::max(begin,who==1?double(brakeEnd+(foot?.96f:off-brakeEnd)):0.);
+            double hi=std::min(end,who?end:double(mount+(foot?.90f:0)));
+            if(lo>hi)continue;
+            double footPhase=.5*foot;
+            auto first=int64_t(std::ceil((lo-stance)/step+footPhase)),last=int64_t(std::floor(hi/step+footPhase));
             for(auto n=first;n<=last;n++){
-                double touch=(n-off)*step,lift=touch+(who?stance:step*jogHold(float(touch)));
-                double start=std::max(touch,0.);
-                if(start>=end||start>=lift||(!who&&start>stop))continue;
+                double touch=(n-footPhase)*step,lift=touch+step*(who?.58:jogHold(float(touch)));
+                double start=std::max(touch,lo);
+                if(start>=end||start>=lift||start>hi)continue;
                 float tm=float(std::min({start+.00025,end,(start+lift)*.5}));
-                auto r=who?marshal(s,tm):claudia(s,{tm,true},front(s,{tm,true}));
+                auto r=who==2?marshal(s,tm):foreground(s,{tm,c.lap});
                 auto sole=r.soles[foot];if(std::abs(sole.y)>.0004f*r.scale)continue;
-                float age=float(std::max(0.,end-lift));float load=beat(float(end-start),0,.055f)*(1-beat(age,2.7f,life));
+                float age=float(std::max(0.,end-std::min(lift,hi)));float load=beat(float(end-start),0,.055f)*(1-beat(age,2.7f,life));
                 V look=ry(r.pose.yaw)(r.pose.bones[5+6*foot].r.z);look.y=0;
                 stamp(b,cam,sole,unit(look),0,r.scale,load,who?2:1);
             }

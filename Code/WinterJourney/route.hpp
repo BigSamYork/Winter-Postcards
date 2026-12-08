@@ -56,6 +56,7 @@ struct JourneyClock{
         case Story::Quiet:return 19+now.card.seed%19;
         case Story::Peek:return 12;case Story::Sleigh:return 41;
         case Story::Rink:return 76+now.card.seed%19;
+        case Story::Village:return 70+now.card.seed%11; // Admire the snowman, then play beyond it.
         default:return 48+now.card.seed%32;}
     }
     void cue(){
