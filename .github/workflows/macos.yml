@@ -6,6 +6,10 @@ on:
         description: 'Publish Mac archives for this existing Windows release tag'
         type: boolean
         default: false
+      verified_run:
+        description: 'Optional: promote the archived build from this version’s existing tag run'
+        type: string
+        default: ''
   push:
     branches: ['macos/native-1.4.3']
 permissions:
@@ -16,6 +20,7 @@ concurrency:
 jobs:
   build:
     name: Build universal bundles and run on Intel
+    if: ${{ !inputs.verified_run }}
     runs-on: macos-15-intel
     timeout-minutes: 55
     env:
@@ -69,7 +74,7 @@ jobs:
   publish:
     name: Publish verified Mac archives
     needs: [build, apple-silicon]
-    if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.publish && startsWith(github.ref, 'refs/tags/v') && needs.build.result == 'success' && (needs.apple-silicon.result == 'success' || needs.apple-silicon.result == 'cancelled') }}
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.publish && ((startsWith(github.ref, 'refs/tags/v') && needs.build.result == 'success') || (github.ref == 'refs/heads/main' && inputs.verified_run != '')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:
@@ -84,7 +89,10 @@ jobs:
         with:
           name: macos-universal
           path: macos/build
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.verified_run || github.run_id }}
       - name: Verify the tested job and publish exactly two archives
         env:
           GH_TOKEN: ${{ github.token }}
+          WP_TEST_RUN: ${{ inputs.verified_run }}
         run: python3 macos/publish.py macos/build

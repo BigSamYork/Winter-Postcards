@@ -57,3 +57,7 @@ release tag with **publish** selected. The release step checks the archived
 digests and does not replace existing downloads. If GitHub cannot allocate
 an ARM runner, an Intel-tested universal build is labeled as a preview;
 an actual renderer or bundle test failure prevents publication.
+If GitHub cancels a queued runner and skips the release job, a maintainer
+can dispatch **publish** from `main` with **verified_run** set to that
+tag's run ID. It promotes the existing checked archives without rebuilding
+them and applies the same source, runtime-test and checksum requirements.

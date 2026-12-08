@@ -12,17 +12,23 @@ from build import VERSION
 
 def main(folder):
     repo=os.environ["GITHUB_REPOSITORY"]
-    sha=os.environ["GITHUB_SHA"]
-    run=os.environ["GITHUB_RUN_ID"]
+    reuse=os.environ.get("WP_TEST_RUN","")
+    run=reuse or os.environ["GITHUB_RUN_ID"]
     base="repos/"+repo
-    if os.environ["GITHUB_EVENT_NAME"]!="workflow_dispatch" or os.environ["GITHUB_REF"]!="refs/tags/v"+VERSION:
+    ref=os.environ["GITHUB_REF"]
+    if (os.environ["GITHUB_EVENT_NAME"]!="workflow_dispatch" or not run.isdecimal() or
+            ref!=("refs/heads/main" if reuse else "refs/tags/v"+VERSION)):
         raise RuntimeError("Publication requires a manually selected matching release tag")
     def api(path,method="GET",data=None):
         opts=["gh","api","--method",method,base+path]
         if data is not None:opts+=["--input","-"]
         return json.loads(subprocess.check_output(opts,input=None if data is None else json.dumps(data).encode()))
 
-    if api("/commits/v"+VERSION)["sha"]!=sha or api("/releases/tags/v"+VERSION)["draft"]:
+    sha=api("/commits/v"+VERSION)["sha"]
+    tested=api("/actions/runs/"+run)
+    if (tested["head_sha"]!=sha or tested["head_repository"]["full_name"]!=repo or
+            tested["path"].split("@")[0]!=".github/workflows/macos.yml" or tested["event"]!="workflow_dispatch" or
+            (not reuse and os.environ["GITHUB_SHA"]!=sha) or api("/releases/tags/v"+VERSION)["draft"]):
         raise RuntimeError("Windows release tag is not the selected published commit")
     jobs=api(f"/actions/runs/{run}/jobs")["jobs"]
     intel,=[j for j in jobs if j["name"]=="Build universal bundles and run on Intel"]
