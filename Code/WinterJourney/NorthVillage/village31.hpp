@@ -6,6 +6,14 @@ inline constexpr Camera camera{375.f,930.f,1.85f};
 namespace detail {
 using town::Path;
 using town::Rig;
+constexpr float routeLoop=6188.f;
+inline town::Style gaitFor(unsigned id,uint32_t seed){
+    auto gait=town::walkStyle(id,seed);
+    // The child's offset puts them mid-stride at the long clock wrap. Fit an
+    // integer number of cycles so a planted boot stays locked over that seam.
+    gait.period=routeLoop/std::round(routeLoop/gait.period);
+    return gait;
+}
 inline float phase(float t,float period){return t-period*std::floor(t/period);}
 inline float span(float t,float a,float b){return ease((t-a)/(b-a));}
 inline float turn(float a,float b,float f){return a+std::remainder(b-a,2*pi)*f;}
@@ -27,14 +35,14 @@ inline Path road(const Camera& cam,int who,float t){
     return {mix(home,mark,sat(u)),yaw};
 }
 template<class Route>
-inline Rig walk(unsigned id,float t,float size,float period,Route route,float nod,float look){
+inline Rig walk(unsigned id,float t,float size,const town::Style& gait,Route route,float nod,float look){
     Path p=route(t);
     float speed=sat(len(route(t+.06f).p-route(t-.06f).p)/(.12f*1.02f));
-    float arm=std::sin(2*pi*t/period)*speed;
+    float arm=gait.sway*gait.beat(t,speed);
     Rig r(id,p.p,p.yaw,size);
-    V l=r.local(town::step(route,t,0,period,.091f*size)),rr=r.local(town::step(route,t,1,period,.091f*size));
+    V l=r.local(town::walkSole(route,t,0,gait,.091f*size)),rr=r.local(town::walkSole(route,t,1,gait,.091f*size));
     r.begin(l,rr,.037f,.03f+.047f*speed,.065f*arm,look-.05f*arm,nod,.67f*arm,true);
-    float beat=town::walkBeat(t,period,speed);
+    float beat=gait.arm*gait.beat(t,speed);
     r.palm(0,r.walkHand(0,beat));r.palm(1,r.walkHand(1,beat));
     return r;
 }
@@ -42,7 +50,8 @@ inline Rig resident(const Scene& s,int who,float t){
     float beat=phase(t,26.f),greet=span(beat,who?9.f:7.8f,who?9.7f:8.7f)*(1-span(beat,who?10.2f:9.4f,who?11.1f:10.4f));
     float reach=span(beat,10.15f,11.95f)*(1-span(beat,13.72f,15.10f));
     auto route=[&](float at){return road(s.cam,who,at);};
-    Rig r=walk(who?town::Claudia:6,t,1.f,who?.91f:.90f,route,.04f+.12f*reach+.11f*greet,
+    auto id=who?town::Claudia:6;
+    Rig r=walk(id,t,1.f,gaitFor(id,s.seed),route,.04f+.12f*reach+.11f*greet,
                .18f*std::sin((2*pi/17.f)*t+who)*(.4f+.6f*greet));
     const int hand=who?0:1,free=1-hand;
     bool carrying=((int(std::floor(t/26))+(beat>=12.85f))&1)==who;
@@ -66,17 +75,18 @@ inline Path parcelRoad(const Camera& cam,float t){
 inline void perform(const Scene& s,std::vector<Draw>& out){
     if(s.story!=Story::Village||s.plate!=31)return;
     using namespace detail;
-    float t=float(std::fmod(s.time,6188.)); // Includes both routes and all three footfall periods.
+    float t=float(std::fmod(s.time,routeLoop));
     Rig a=resident(s,0,t),b=resident(s,1,t);a.emit(out);b.emit(out);
     float beat=phase(t,26.f);
     bool east=((int(std::floor(t/26))+(beat>=12.85f))&1)!=0;
     auto& carrier=east?b:a;V pin=carrier.tip[east?0:1];
     auto& lantern=town::prop(out,10,pin,1.24f,carrier.pose.yaw);
     float moving=sat(len(road(s.cam,int(east),t+.04f).p-road(s.cam,int(east),t-.04f).p)/.08f);
-    lantern.pose.bones[0].r=rx(.13f*moving*std::sin(t*(2*pi/(east?1.12f:1.04f))-.39f));
+    auto gait=gaitFor(carrier.id,s.seed);
+    lantern.pose.bones[0].r=rx(.13f*moving*std::sin(2*pi*gait.cycles(t)-.39f));
     float ct=t+3.f+float(s.seed%19)*.22f;
     auto route=[&](float at){return parcelRoad(s.cam,at);};
-    Rig child=walk(5,ct,1.0f,.91f,route,.16f+.07f*std::sin(ct*(2*pi/26.f)),.19f*std::sin(ct*(2*pi/17.f)));
+    Rig child=walk(5,ct,1.0f,gaitFor(5,s.seed),route,.16f+.07f*std::sin(ct*(2*pi/26.f)),.19f*std::sin(ct*(2*pi/17.f)));
     V box{0,child.shoulder(0).y-.22f,.237f};
     V l=child.palm(0,box+V{.126f,0,0}),r=child.palm(1,box+V{-.126f,0,0});
     child.emit(out);town::prop(out,16,(l+r)*.5f-V{0,.063f,0},.72f,child.pose.yaw);

@@ -22,8 +22,15 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B tools/restore_assets.py $inputExe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          .\build.cmd
+          python -m pip install --only-binary=:all: -r tools/motion-requirements.txt
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force out | Out-Null
+          .\build.cmd --motion | Tee-Object -FilePath out/motion-checks.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $checks = Get-Content out/motion-checks.txt -Raw
+          foreach ($check in 'distinct postcards appeared once','plate 31 visible-window actual caught balls','Ribbon: ','Pond: ','Superior: ') {
+            if (-not $checks.Contains($check)) { throw "Native motion evidence missing: $check" }
+          }
           $exe = Get-Item .\out\WinterPostcards.exe
           $scr = Get-Item .\out\WinterPostcards.scr
           $sha = (Get-FileHash $exe.FullName).Hash.ToLowerInvariant()
@@ -38,5 +45,6 @@ jobs:
             out/WinterPostcards.exe
             out/WinterPostcards.scr
             out/SHA256SUMS
+            out/motion-checks.txt
           if-no-files-found: error
           retention-days: 7

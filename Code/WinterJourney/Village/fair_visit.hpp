@@ -16,14 +16,14 @@ struct FairRound {
 };
 inline float faceTurn(float a,float b,float u){return a+std::remainder(b-a,2*pi)*u;}
 struct FairPath {
-    V pos;float yaw,distance=0,stride=0;
+    V pos;float yaw,stride=0;
     void leg(float t,float a,float b,V from,V to,float nextYaw){
         if(t<a)return;
-        V v=to-from;float lenV=len(v),dir=std::atan2(v.x,v.z),u=sat((t-a)/(b-a));
+        V v=to-from;float dir=std::atan2(v.x,v.z),u=sat((t-a)/(b-a));
         // The middle of a crossing keeps its walking speed, not an eased sprint.
         constexpr float r=.14f;
         float progress=u<r?u*u/(2*r):u>1-r?1-r-(1-u)*(1-u)/(2*r):u-r*.5f;
-        pos=mix(from,to,progress/(1-r));distance+=lenV*progress/(1-r);
+        pos=mix(from,to,progress/(1-r));
         stride=std::min({1.f,u/r,(1-u)/r});
         yaw=faceTurn(faceTurn(yaw,dir,beat(u,0,.19f)),nextYaw,beat(u,.80f,1));
     }
@@ -32,7 +32,7 @@ struct FairPath {
         float u=sat((t-a)/(b-a)),r=.12f;
         float progress=(u<r?u*u/(2*r):u>1-r?1-r-(1-u)*(1-u)/(2*r):u-r*.5f)/(1-r);
         float at=road.total*(arriving?1-progress:progress);pos=road.at(at);
-        distance+=road.total*progress;stride=std::min({1.f,u/r,(1-u)/r});
+        stride=std::min({1.f,u/r,(1-u)/r});
         float direction=road.yaw(at)+(arriving?pi:0.f);
         yaw=faceTurn(faceTurn(yaw,direction,beat(u,0,.12f)),lastYaw,beat(u,.85f,1));
     }
@@ -54,19 +54,23 @@ inline Customer customer(const Scene& s,V c,const FairRound& r,int i){
     float start=r.busy?(i==0?0.f:i==1?1.8f:4.7f):sale-14.f,end=sale+22.f;
     constexpr float atCounter=-1.99f;
     float facing=std::atan2(-r.side*.63f,-1.33f);
-    FairPath path{inbound.edge,inbound.yaw(inbound.total)+pi};
-    if(r.busy&&i){
-        path.road(t,start,i==1?15.4f:18.7f,inbound,true,facing);
-        if(i==2)path.leg(t,sale-14.9f,sale-12.5f,wait2,wait1,facing);
-        path.leg(t,sale-3.10f,sale,wait1,stop,atCounter);
-    }else path.road(t,start,sale,inbound,true,atCounter);
-    float turn=beat(t,sale+6.04f,sale+7.13f),outYaw=outbound.yaw(0);
-    path.yaw=faceTurn(path.yaw,outYaw,turn);
-    path.road(t,sale+7.13f,end,outbound,false,outbound.yaw(outbound.total));
-    float gait=path.distance+.055f*(r.key%11)+.16f*i;
-    Draw d=actor(r.model(i),path.pos,path.yaw,{0,-.071f+.0055f*path.stride*std::cos(gait*11.64f),0},
+    auto route=[&](float at){
+        FairPath p{inbound.edge,inbound.yaw(inbound.total)+pi};
+        if(r.busy&&i){
+            p.road(at,start,i==1?15.4f:18.7f,inbound,true,facing);
+            if(i==2)p.leg(at,sale-14.9f,sale-12.5f,wait2,wait1,facing);
+            p.leg(at,sale-3.10f,sale,wait1,stop,atCounter);
+        }else p.road(at,start,sale,inbound,true,atCounter);
+        p.yaw=faceTurn(p.yaw,outbound.yaw(0),beat(at,sale+6.04f,sale+7.13f));
+        p.road(at,sale+7.13f,end,outbound,false,outbound.yaw(outbound.total));
+        return p;
+    };
+    auto gait=postcard_walk::style(postcard_walk::Kind::Adult,r.model(i),r.key);
+    auto path=route(t);
+    Draw d=actor(r.model(i),path.pos,path.yaw,{0,-.071f+.0045f*path.stride*std::cos(4*pi*gait.cycles(t)),0},
                  .052f,.05f*std::sin(t*.72f+i),t);
-    walking(d,gait,path.stride);
+    auto mark=[&](float at,int k){auto p=route(at);return p.pos+ry(p.yaw)({k?-.135f:.135f,0,.058f});};
+    walking(d,t,path.stride,gait,mark,gait.lift);
     return {d,t-sale,start,end};
 }
 inline void fairVisit(const Scene& s,V c,std::vector<Draw>& o){

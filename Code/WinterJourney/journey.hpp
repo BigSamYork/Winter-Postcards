@@ -199,7 +199,7 @@ struct Journey:workshop::Glacier{
         if(v.cast==Guest::Elves){
             auto& models=treeCast?actors:parked;
             float workTime=std::min(workshop::showTime(161.f),float(s.time)+float(s.seed%15));
-            std::array<workshop::Elf,2> crew;auto poses=workshop::poses({models[0].bind,models[1].bind},workTime,crew);
+            std::array<workshop::Elf,2> crew;auto poses=workshop::poses({models[0].bind,models[1].bind},workTime,crew,s.seed);
             poses[2].bones[16].offset.y=-30;origin=workshop::tree;
             for(unsigned i=0;i<3;i++){Draw d;d.group=Group::Workshop;d.model=i;d.pose=poses[i];actorsHere.push_back(d);}
             params.viewport[0]=workTime;params.viewport[1]=float(s.seed%4);params.viewport[3]=0;

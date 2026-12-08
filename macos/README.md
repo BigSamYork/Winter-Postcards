@@ -31,7 +31,8 @@ organization's approved process. [Apple's guidance](https://support.apple.com/en
 Use Xcode with Apple's macOS SDK and Metal compiler, Python 3, zlib from the
 system SDK, and the two build-only shader tools shown below. In the repository
 root, with the [official 1.4.4 Windows EXE](https://github.com/BigSamYork/Winter-Postcards/releases/download/v1.4.4/WinterPostcards.exe)
-saved in Downloads:
+saved in Downloads. Version 1.4.5 reuses those verified artwork resources;
+the Mac binaries and Metal shaders are rebuilt from the 1.4.5 source:
 
 ```sh
 brew install glslang spirv-cross

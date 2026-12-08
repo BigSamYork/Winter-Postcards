@@ -10,7 +10,7 @@ struct Glacier : Renderer{
     }
     template<class GuestPass> void frameWithGuests(double elapsed,uint32_t seed,int omit,GuestPass guestPass,ID3D11ShaderResourceView* backdrop=nullptr,double lampClock=-1){
         float t=float(std::fmod(elapsed,cycle));
-        std::array<Elf,2> crew;auto p=poses({actors[0].bind,actors[1].bind},t,crew);
+        std::array<Elf,2> crew;auto p=poses({actors[0].bind,actors[1].bind},t,crew,seed+uint32_t(elapsed/cycle));
         if(omit>=0&&omit<15)p[2].bones[2+omit].offset.y=-30;
         params.viewport[0]=lampClock<0?t:float(lampClock);params.viewport[1]=float((seed+uint32_t(elapsed/cycle))%4);
         params.viewport[3]=omit>=100?float(omit):0;

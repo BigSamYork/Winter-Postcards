@@ -21,7 +21,8 @@ inline KidBatch snowballBatch(const Scene& scene){
     if(!patch||scene.time<=0)return b;
     const Pitch g=pitch(scene,*patch);const auto& cam=scene.cam;
     b.focal=cam.focal;b.horizon=cam.horizon;b.eye=cam.eye;
-    const double begin=offset(scene),now=begin+scene.time,life=5.5;
+    const double now=offset(scene)+scene.time,begin=g.yard?0.:offset(scene),life=5.5;
+    if(now<=begin)return b;
     int64_t slot=int64_t(std::floor(now/exchange));Rally current(g,slot);
     for(int k=0;k<2;k++){
         double step=current.feet[k].step,stance=.56*step;

@@ -1,6 +1,7 @@
 #pragma once
 #include "../show_types.hpp"
 #include "../Village/Build/models.inc"
+#include "../Cast/walk_style.hpp"
 
 namespace winter::depot {
 inline constexpr Camera camera{211,900,3.8f};
@@ -45,12 +46,12 @@ inline V mark(float t,int who){
     float retreat=span(t,who?25.6f:22.0f,who?28.1f:25.1f);
     return world({x+(who?.54f:-.63f)*retreat,0,(who?.495f:.595f)+.60f*retreat});
 }
-inline V step(float t,int who,int foot){
-    float period=who?.82f:.90f;float u=t/period+.5f*foot+who*.29f;u-=std::floor(u);
-    float tt=t+(.285f-u)*period;
+inline V step(float t,int who,int foot,uint32_t seed=0){
+    auto gait=postcard_walk::style(postcard_walk::Kind::Elf,who+45,seed);
+    auto strike=gait.step(t,foot);
     auto place=[&](float at){return mark(at,who)+ry(swivel(at,who))({foot?-.081f:.081f,0,foot?.030f:-.019f});};
-    V a=place(tt),b=place(tt+period);float f=sat((u-.57f)/.43f);V p=mix(a,b,ease(f));
-    p.y+=std::min(.059f,.34f*len(b-a))*std::sin(pi*f);return p;
+    V a=place(strike.mark),b=place(strike.mark+gait.period);V p=mix(a,b,ease(strike.swing));
+    p.y+=std::min(gait.lift,.34f*len(b-a))*std::sin(pi*strike.swing);return p;
 }
 struct Worker{
     const Bind& j;Draw d;std::array<V,2> hands{},soles{};
@@ -69,10 +70,10 @@ struct Worker{
         return global(bones[k+2](end));
     }
 };
-inline Worker crew(float t,int who){
+inline Worker crew(float t,int who,uint32_t seed=0){
     Worker w{cast[who]};auto& j=w.j;auto& p=w.d.pose;auto& b=p.bones;
     w.d.group=Group::Workshop;w.d.model=who;p.world=mark(t,who);p.yaw=swivel(t,who);
-    V feet[2]={w.local(step(t,who,0)),w.local(step(t,who,1))};
+    V feet[2]={w.local(step(t,who,0,seed)),w.local(step(t,who,1,seed))};
     float u=progress(t),inspect=span(t,who?24.f:20.8f,who?27.6f:24.9f);
     int job=std::min(3,int(std::max(0.f,t)/6));float btime=t-job*6;
     float pick=span(btime,.90f,1.76f),lift=span(btime,2.06f,3.88f),release=span(btime,4.52f,5.50f);
@@ -81,7 +82,8 @@ inline Worker crew(float t,int who){
     float active=who?pick*(1-release):1.f-span(t,20.05f,21.3f);
     float dip=who?.17f*pick*(1-lift):.027f;
     float stride=sat(len(mark(t+.045f,who)-mark(t-.045f,who))/.048f);
-    float sway=std::sin(t*(2*pi/(who?.82f:.90f))+.3f)*stride;
+    auto gait=postcard_walk::style(postcard_walk::Kind::Elf,who+45,seed);
+    float swing=gait.beat(t,stride),sway=gait.sway*swing;
     V hip=(j[3]+j[9])*.5f;
     V root{.016f*sway,hip.y-j[17].y-.030f-dip+.0035f*std::cos(t*2.23f+who),-.030f*dip};
     for(int k=0;k<2;k++){
@@ -101,7 +103,7 @@ inline Worker crew(float t,int who){
         int f=3+6*k,arm=f+3;float side=k?-1.f:1.f;
         w.solve(f,b[0](j[f]),feet[k]-(j[17+k]-j[f+2]),{side*.07f,0,1},false);
         w.soles[k]=w.global(b[f+2](j[17+k]));
-        V sh=b[1](j[arm]),rest=sh+V{side*.047f,-.265f+.025f*std::cos(t*1.04f+k),.097f+side*.073f*sway};
+        V sh=b[1](j[arm]),rest=sh+V{side*.047f,-.265f+.025f*std::cos(t*1.04f+k),.097f+side*.073f*gait.arm*swing};
         V target=rest;
         if(k==activeHand)target=mix(rest,w.local(aimAt),active);
         else{
@@ -132,7 +134,7 @@ inline void perform(const Scene& s,std::vector<Draw>& out){
     // last clip even on holds lasting hours; installed geometry stays locked.
     float t=float(std::min(std::max(s.time,0.),40.));
     if(s.time>40.)t=float(40.+std::fmod(s.time-40.,900.));
-    auto a=crew(t,0),b=crew(t,1);out.push_back(a.d);out.push_back(b.d);
+    auto a=crew(t,0,s.seed),b=crew(t,1,s.seed);out.push_back(a.d);out.push_back(b.d);
     float u=progress(t);V hand=a.hands[1];
     for(int batch=0;batch<2;batch++){
         Draw wire=prop(cableModel);

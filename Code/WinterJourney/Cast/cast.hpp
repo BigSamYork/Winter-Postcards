@@ -1,6 +1,7 @@
 #pragma once
 #include "../show_types.hpp"
 #include "../Street/avenue.hpp"
+#include "walk_style.hpp"
 
 namespace winter::town {
 inline constexpr unsigned Claudia=7; // East lantern keeper and the courier's neighbor.
@@ -15,13 +16,13 @@ struct Rig{
     Rig(unsigned model,V pos,float angle,float sz=1):id(model),scale(sz){pose.world=pos;pose.yaw=angle;}
     V world(V q)const{return pose.world+ry(pose.yaw)(q*scale);}
     V local(V p)const{return ry(-pose.yaw)(p-pose.world)*(1/scale);}
-    void begin(V left,V right,float squat,float lean,float twist,float look,float nod,float sway,bool walking=false){
+    void begin(V left,V right,float squat,float lean,float twist,float look,float nod,float sway,float walking=0){
         auto& j=joints[id];auto& b=pose.bones;
         V hip=(j[3]+j[9])*.5f;
         // A raised swing foot does not carry the pelvis. Leave some knee
         // flexion in reserve for the planted leg during weight transfer.
-        if(walking)squat+=.025f*(hip.y-j[17].y);
-        V root{.014f*sway,hip.y-j[17].y-squat+(walking?.12f:.5f)*(left.y+right.y),-.12f*squat};
+        squat+=walking*.025f*(hip.y-j[17].y);
+        V root{.014f*sway,hip.y-j[17].y-squat+mix(.5f,.12f,walking)*(left.y+right.y),-.12f*squat};
         Rot pelvis=ry(twist*.32f)*rz(.022f*sway)*rx(lean*.25f);
         const V feet[]={left,right};
         for(int k=0;k<2;k++){int f=3+6*k;V ankle=feet[k]-(j[17+k]-j[f+2]);V d=pelvis(j[f]-hip);
@@ -82,6 +83,18 @@ inline float walkBeat(float t,float period,float speed){
     // At .58 of a stride the same-side boot is furthest aft, not forward.
     return -std::cos(2*pi*(t/period-.055f))*speed;
 }
+using postcard_walk::Kind;
+using postcard_walk::Style;
+inline Style walkStyle(unsigned id,uint32_t seed,bool loaded=false){
+    return postcard_walk::style(joints[id][2].y<1.3f?Kind::Child:loaded?Kind::Loaded:Kind::Adult,id,seed);
+}
+template<class Travel> inline V walkSole(Travel route,float t,int foot,const Style& gait,float width){
+    auto strike=gait.step(t,foot);
+    auto mark=[&](float at){auto p=route(at);return p.p+ry(p.yaw)({foot?-width:width,0,0});};
+    V a=mark(strike.mark),b=mark(strike.mark+gait.period);
+    V p=mix(a,b,ease(strike.swing));p.y+=std::min(gait.lift,.17f*len(b-a))*std::sin(pi*strike.swing);
+    return p;
+}
 #include "snowball_game.hpp"
 inline Rig walker(unsigned model,Camera cam,float t,float x,float y,float dx,float dy,float size,float look,float wave){
     float d=std::hypot(dx,dy);auto route=[&](float tt){
@@ -89,9 +102,10 @@ inline Rig walker(unsigned model,Camera cam,float t,float x,float y,float dx,flo
         auto a=cam.ground(x,y),b=cam.ground(x+dx,y+dy);V p=mix(a,b,u);p.z+=.14f*std::sin(tt*.105f);
         float yaw=d>1?yawTo(b-a)+(1-turn)*pi*.5f:look;return Path{p,yaw};};
     auto path=route(t);Rig r(model,path.p,path.yaw,size);
-    float speed=sat(std::abs(std::sin(t*.105f))*d/305),arm=std::sin(2*pi*t/1.01f)*speed;
-    r.begin(r.local(step(route,t,0,1.01f,.098f*size)),r.local(step(route,t,1,1.01f,.098f*size)),.031f,.067f,.071f*arm,look-.14f*arm,.018f*std::sin(.7f*t),arm,true);
-    float beat=walkBeat(t,1.01f,speed);
+    auto gait=walkStyle(model,0);
+    float speed=sat(std::abs(std::sin(t*.105f))*d/305),arm=gait.sway*gait.beat(t,speed);
+    r.begin(r.local(walkSole(route,t,0,gait,.098f*size)),r.local(walkSole(route,t,1,gait,.098f*size)),.031f,.067f,.071f*arm,look-.14f*arm,.018f*std::sin(.7f*t),arm,true);
+    float beat=gait.arm*gait.beat(t,speed);
     r.palm(0,mix(r.walkHand(0,beat),r.shoulder(0)+V{.24f+.073f*std::sin(t*5),.17f,.12f},wave));
     r.palm(1,r.walkHand(1,beat));return r;
 }
@@ -99,16 +113,17 @@ inline Rig roadWalker(const Scene& s,unsigned id,int lane,float t,float size,flo
     constexpr float lanes[]={449,534,625,738,838};
     float x=lanes[lane];int side=((s.seed>>(lane+2))^lane)&1?1:-1;
     AvenueTurn street(s.cam,s.cam.ground(611+(x-611)*.225f,405.f+lane*1.35f),x,side);
-    float cycle=street.total*(3.12f+.13f*lane),period=(.89f+.012f*lane)*std::min(1.f,.31f+.46f*joints[id][2].y);
+    float cycle=street.total*(3.12f+.13f*lane);
+    auto gait=walkStyle(id,s.seed);
     auto travel=[&](float at){
         float phase=2*pi*at/cycle,u=(1-std::cos(phase))*.5f,d=street.total*u;
         return Path{street.at(d),street.yaw(d)+pi*.5f*(1-std::tanh(7.f*std::sin(phase)))};
     };
     auto p=travel(t);Rig r(id,p.p,p.yaw,size);
     float speed=sat(len(travel(t+.04f).p-travel(t-.04f).p)/.088f);
-    float arm=walkBeat(t,period,speed);
-    r.begin(r.local(step(travel,t,0,period,.098f*size)),r.local(step(travel,t,1,period,.098f*size)),
-            .034f,.062f,.050f*arm,.1f-.085f*arm,.016f*std::sin(t*.72f),.65f*arm,true);
+    float beat=gait.beat(t,speed),arm=gait.arm*beat,sway=gait.sway*beat;
+    r.begin(r.local(walkSole(travel,t,0,gait,.098f*size)),r.local(walkSole(travel,t,1,gait,.098f*size)),
+            .034f,.062f,.050f*sway,.1f-.085f*sway,.016f*std::sin(t*.72f),.65f*sway,true);
     r.palm(0,mix(r.walkHand(0,arm),r.shoulder(0)+V{.24f+.073f*std::sin(t*5),.17f,.12f},wave));
     r.palm(1,r.walkHand(1,arm));return r;
 }
@@ -154,7 +169,8 @@ inline void nativity(const Scene& s,std::vector<Draw>& out){
         auto path=route(t);float offer=curve(t,7.2f+k*4,9.5f+k*4)*(1-curve(t,12.f+k*4,15.f+k*4));
         float bow=.047f+.17f*offer+.037f*beat+(k==0?.08f:0);
         Rig king(22+k,path.p,path.yaw,scale);
-        king.begin(king.local(step(route,t,0,.98f,.098f*scale)),king.local(step(route,t,1,.98f,.098f*scale)),bow,.10f+.57f*bow,.045f,
+        auto gait=walkStyle(22+k,s.seed,true);
+        king.begin(king.local(walkSole(route,t,0,gait,.098f*scale)),king.local(walkSole(route,t,1,gait,.098f*scale)),bow,.10f+.57f*bow,.045f,
                    .07f*std::sin(t*.29f+k),.19f+.73f*bow,.045f*beat);king.pose.bones[15]={};
         V parcel{0,king.shoulder(0).y-.285f+.038f*beat+.09f*offer,.285f+.032f*beat+.11f*offer};
         V a=king.palm(0,parcel+V{.090f,0,0}),b=king.palm(1,parcel+V{-.090f,0,0});
@@ -192,8 +208,8 @@ inline void incidental(const Scene& s,std::vector<Draw>& out){
     }
 }
 inline void pond(const Scene& s,std::vector<Draw>& out){
-    for(unsigned k=0;k<2;k++){float t=float(s.time)+s.seed%29;auto p=skate(joints[k],k,t+15,s.seed);
-        p.world={p.world.x*.80f-.10f,.034f+p.air,p.world.z*.80f-.19f};
+    for(unsigned k=0;k<2;k++){auto p=skate(joints[k],k,s.time+s.seed%29+15,s.seed);
+        p.world={p.world.x*.80f-.10f,.038f+p.air,p.world.z*.80f-.19f};
         Draw d;d.model=k;d.pose=p;out.push_back(d);
         d.model=19+k;out.push_back(d);
     }

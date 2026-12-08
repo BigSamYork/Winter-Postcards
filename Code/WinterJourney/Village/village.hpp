@@ -1,6 +1,7 @@
 #pragma once
 #include "../show_types.hpp"
 #include "../Street/avenue.hpp"
+#include "../Cast/walk_style.hpp"
 #include "Build/models.inc"
 
 namespace winter::village_pose {
@@ -85,15 +86,27 @@ inline Draw seated(unsigned id,V p,float yaw,float seat,float deck,float lean,fl
     }
     return d;
 }
-inline void walking(Draw& d,float distance,float strength,float bootLift=.052f){
+template<class Ground> inline void walking(Draw& d,float t,float strength,const postcard_walk::Style& gait,Ground mark,float bootLift){
     const auto& j=bind(d.model);
+    V target[2];Rot ankle[2];float lower=0;
     for(int k=0;k<2;k++){
-        float u=phase(distance/1.08f+k*.5,1),sw=sat((u-.56f)/.44f),arc=std::sin(pi*sw);
-        float off=1.08f*(.28f-u+ease(sw));float z=.058f+off*strength;
-        sole(d,k,{k?-.135f:.135f,strength*bootLift*arc*arc,z},rx(-.14f*arc*strength));
+        auto step=gait.step(t,k);
+        V a=mark(step.mark,k),next=mark(step.mark+gait.period,k);
+        float arc=std::sin(pi*step.swing),lift=std::min(bootLift,.27f*len(next-a));
+        V p=mix(a,next,ease(step.swing));p.y+=lift*arc*arc;
+        target[k]=local(d,p);ankle[k]=rx(-.14f*arc*std::min(1.f,lift/.04f));
+        int f=3+6*k;V hip=d.pose.bones[0](j[f]),v=target[k]-ankle[k](j[17+k]-j[f+2])-hip;
+        float span=len(j[f+1]-j[f])+len(j[f+2]-j[f+1])-.0001f;
+        lower=std::min(lower,v.y+std::sqrt(std::max(.00001f,span*span-v.x*v.x-v.z*v.z)));
+    }
+    // At a fast arrival the stance ankle, not the desired bob, limits pelvis height.
+    for(int b:{0,1,2,15,16})d.pose.bones[b].offset.y+=lower;
+    for(int k=0;k<2;k++){
+        sole(d,k,target[k],ankle[k]);
         int b=6+6*k;V shoulder=d.pose.bones[1](j[b]);
         float reach=len(j[b]-j[b+1])+len(j[b+1]-j[b+2])+len(grips[bodyRig(d.model)-Clerk][k]-j[b+2]);
-        arm(d,k,shoulder+V{(k?-1.f:1.f)*.096f,-.935f*reach,.042f-off*.27f*strength});
+        float side=k?-1.f:1.f;
+        arm(d,k,shoulder+V{side*.096f,-.935f*reach,.042f+side*.155f*reach*gait.arm*gait.beat(t,strength)});
     }
 }
 inline void puffs(std::vector<Draw>& o,V vent,double time,float speed,bool stove,uint32_t seed){
@@ -212,25 +225,46 @@ inline void doorScene(const Scene& s,std::vector<Draw>& o){
     if(t>=16.f){solid(o,Wreath,hung);return;}
     float up=beat(t,1.20f,4.28f),away=beat(t,6.80f,8.65f);
     V start=sill+V{-.355f,0,.292f},delta={-.27f,0,.116f};
-    V heading={-.84f,0,.5425864f};
-    float exitYaw=std::atan2(heading.x,heading.z)+2*pi,pivot=beat(t,9.25f,10.85f);
-    float distance=.89f*rampIntegral(t-10.85f,.68f),stride=ease(distance/.35f);
+    // Take the foreground opening in the photographed snow. A lateral exit
+    // brings the trailing boot into the masked planter at the lower-left edge.
+    V heading=unit(V{-.70f,0,.714f});
+    // Keep the calibrated two-foot turn on the doorstep; steer the next
+    // strides onto the snow opening rather than twisting a loaded cuff.
+    float pivotYaw=std::atan2(-.84f,.5425864f)+2*pi,pivot=beat(t,9.25f,10.85f);
+    auto exitFacing=[&](float at){return mix(pivotYaw,std::atan2(heading.x,heading.z)+2*pi,beat(at,10.85f,11.65f));};
+    float exitYaw=exitFacing(t);
+    auto gait=postcard_walk::style(postcard_walk::Kind::Loaded,TrailHanger,s.seed);
+    auto outbound=gait;
+    outbound.offset=.53f+((s.seed&1)?0.f:.5f);
+    auto exitTravel=[](float at){return .89f*rampIntegral(at-10.85f,.68f);};
+    float distance=exitTravel(t),stride=ease(distance/.35f);
     V origin=s.cam.ground(-760,1090),inDir=start-origin;float arrival=beat(t,-arrive,0);
-    float travel=len(inDir)*arrival,approaching=t<0?std::min(1.f,-t/.55f):0;
+    float approaching=t<0?std::min(1.f,-t/.55f):0;
     float yaw=mix(std::atan2(inDir.x,inDir.z),2.22f,beat(t,-1.05f,-.05f));
     Draw d=actor(TrailHanger,mix(origin,start,arrival)+delta*away+heading*distance,mix(yaw,exitYaw,pivot),
-                 {0,-.060f+.006f*stride*std::cos(distance*11.64f),0},
+                 {0,-.060f+.005f*stride*std::cos(4*pi*outbound.cycles(t-10.85f)),0},
                  .055f+.055f*up*(1-pivot),(.06f+.46f*away)*(1-pivot),t);
     if(t<0){
-        walking(d,travel,approaching);
+        auto mark=[&](float at,int k){
+            // Finish the final landing before the authored two-boot installation pose.
+            at+=.56f*beat(at,-1.2f,-.55f);
+            float angle=mix(std::atan2(inDir.x,inDir.z),2.22f,beat(at,-1.05f,-.05f));
+            return mix(origin,start,beat(at,-arrive,0))+ry(angle)({k?-.139f:.139f,0,.035f});
+        };
+        walking(d,t,approaching,gait,mark,gait.lift);
     }else if(t>10.85f){
         V resting[]={grip(d,0),grip(d,1)};
-        walking(d,distance,stride);
+        auto mark=[&](float at,int k){
+            bool initial=at<=outbound.period*.5f*outbound.duty;
+            float dist=initial?0:exitTravel(10.85f+at);
+            return start+delta+heading*dist+ry(initial?pivotYaw:exitFacing(10.85f+at))({k?-.135f:.135f,0,.058f});
+        };
+        walking(d,t-10.85f,stride,outbound,mark,outbound.lift);
         if(stride<1)for(int k=0;k<2;k++)arm(d,k,local(d,mix(resting[k],grip(d,k),stride)));
     }else{
         for(int k=0;k<2;k++){
-            float f=k?beat(away,.45f,1):beat(away,0,.55f);
-            float turn=k?beat(pivot,.49f,1):beat(pivot,0,.51f);
+            float f=k?beat(away,.51f,1):beat(away,0,.49f);
+            float turn=k?beat(pivot,.51f,1):beat(pivot,0,.49f);
             V mark=mix(V{k?-.139f:.139f,0,.035f},V{k?-.135f:.135f,0,.058f},turn);
             V foot=start+ry(mix(2.22f,exitYaw,turn))(mark)+delta*f;
             foot.y=.069f*std::sin(pi*f)+.076f*std::sin(pi*turn);
@@ -238,7 +272,7 @@ inline void doorScene(const Scene& s,std::vector<Draw>& o){
         }
     }
     float carryYaw=yaw-2.22f;
-    V low=mix(origin,start,arrival)+ry(carryYaw)({.22f,1.02f+.012f*approaching*std::sin(travel*11.64f),-.210f});
+    V low=mix(origin,start,arrival)+ry(carryYaw)({.22f,1.02f+.008f*approaching*std::sin(4*pi*gait.cycles(t)),-.210f});
     V center=t>=4.28f?hung:mix(low,hung,up)+V{0,0,.074f*std::sin(pi*up)};
     float detach=beat(t,4.92f,6.22f);
     for(int k=0;k<2&&detach<1;k++){
@@ -370,11 +404,15 @@ inline void sledScene(const Scene& s,std::vector<Draw>& o){
 constexpr V towEye={.688f,.419f,0};
 constexpr int links=8;
 constexpr float towLength=1.29f,walkerSpeed=1.04f;
-inline void flatSled(std::vector<Draw>& o,V walker,float distance,float t,int hand){
-    float theta=2*pi*distance/1.08f,load=.5f+.5f*std::sin(2*theta-.61f);
+inline void flatSled(std::vector<Draw>& o,V walker,float distance,float t,int hand,uint32_t seed=0){
+    auto gait=postcard_walk::style(postcard_walk::Kind::Loaded,village_art::Guest,seed);
+    // Keep the loaded snow stride deliberate; its rope tension uses the same beat.
+    gait.period+=.10f;
+    float at=distance/walkerSpeed,theta=2*pi*gait.cycles(at),load=.5f+.5f*std::sin(2*theta-.61f);
     Draw adult=actor(village_art::Guest,walker,pi*.5f,{0,-.091f+.011f*std::cos(2*theta),0},
                      .13f+.040f*load,-.13f*std::cos(theta*.5f),t);
-    walking(adult,distance,1,.123f); // High steps when hauling a loaded sled through snow.
+    auto mark=[&](float stamp,int k){return walker+V{(stamp-at)*walkerSpeed+.058f,0,k?.135f:-.135f};};
+    walking(adult,at,1,gait,mark,.123f);
     arm(adult,hand,{hand?-.245f:.245f,.904f+.021f*load,-.201f-.028f*load});
     o.push_back(adult);
     // The walker drives the sled, not vice versa. Eight equal-length links
@@ -417,7 +455,7 @@ inline void backgroundTransport(const Scene& s,std::vector<Draw>& out){
     float t=float(s.time),travel=t*route.speed,dist=travel+.021f*(route.key%67);
     size_t first=out.size();V root={travel-route.half,0,0};
     if(s.story==Story::Cutter)cutterRig(out,root,dist,t);
-    else flatSled(out,root,dist,t,(route.key>>5)&1);
+    else flatSled(out,root,dist,t,(route.key>>5)&1,route.key);
     for(size_t i=first;i<out.size();i++){
         auto& d=out[i];d.pose.world=route.center+ry(route.yaw)(d.pose.world*route.scale);
         d.scale*=route.scale;d.pose.yaw+=route.yaw;

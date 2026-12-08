@@ -74,7 +74,7 @@ inline void checkShow(const std::filesystem::path& dir){
         f.write(reinterpret_cast<const char*>(feet.data()),feet.size());if(!f)throw std::runtime_error("Write pond contact mask");
         log<<"Pond: "<<planted<<" planted blade samples across three seeds.\n";
     }
-    struct Demo{Story story;int photo;double t;};std::vector<Demo> demos{
+    struct Demo{Story story;int photo;double t;unsigned seed=43;};std::vector<Demo> demos{
         {Story::Bears,23,19.09},{Story::Deer,4,13},{Story::Snowballs,29,2.71},{Story::Yeti,29,12},
         {Story::Santa,11,4.97},{Story::Sleigh,5,23.1},{Story::Express,24,1.7},{Story::Market,25,19.46},
         {Story::Wreath,28,8.96},{Story::Cutter,26,.48},{Story::Sled,26,12},{Story::Nativity,4,6},
@@ -177,6 +177,14 @@ inline void checkShow(const std::filesystem::path& dir){
     // Show the same live transition as the player, without a camera move,
     // black frame or artificial slowdown inside the performance.
     auto capture=[&](const Playing& p,const std::string& tag){game.postcard(p,128);game.ctx->CopyResource(game.final.tex.Get(),game.atmospheric.tex.Get());game.bmp(dir/(tag+".bmp"));};
+    Route round(304);std::set<std::pair<Story,int>> cards;
+    for(int k=0;k<41;k++){
+        auto card=round.next();check(cards.emplace(card.story,card.plate).second,"Duplicate card in full rendered round");
+        auto it=std::find_if(demos.begin(),demos.end(),[&](Demo d){return d.story==card.story;});
+        check(it!=demos.end(),"No camera cue for postcard");
+        double t=card.story==Story::Quiet?7.8:it->t;
+        capture({card,t,0},"round-"+std::to_string(k)+"-"+std::to_string(int(card.story))+"-"+std::to_string(card.plate));
+    }
     for(auto card:std::array<Card,2>{{{Story::Village,31,43},{Story::Sled,26,43}}}){
         unsigned seed=0;
         while(seed<4096){auto v=visits({card.story,card.plate,0,seed,lensFor(card.plate)});
@@ -341,13 +349,13 @@ inline void checkShow(const std::filesystem::path& dir){
     for(int centis:{214,590,876})capture({{Story::Nativity,4,43},centis/100.,0},"lamb-"+std::to_string(centis));
     game.backgroundLife=true;
     const std::array<Demo,13> cuts{{
-        {Story::Quiet,1,6.},{Story::Sled,26,8.},{Story::Yeti,29,9.3},{Story::Market,25,48.5},
-        {Story::Nativity,4,5.9},{Story::Village,31,4.2},{Story::Village,31,25.1},{Story::Village,31,44.0},
-        {Story::Village,31,56.8},{Story::ShoreSkate,20,9.},{Story::Elves,22,workshop::visitStart(5)+2.5},{Story::Elves,22,workshop::showTime(176.5f)},
+        {Story::Quiet,1,32.},{Story::Rink,13,67.534,52},{Story::Pond,30,20.61,80},{Story::ShoreSkate,20,4.204,62},
+        {Story::Nativity,4,5.9},{Story::Market,25,10.5},{Story::Gifts,11,23.},{Story::Snowballs,29,3.266,2},
+        {Story::Village,31,63.015,3},{Story::Wreath,28,17.25},{Story::Elves,22,workshop::visitStart(5)+2.5},{Story::Snowman,4,14.684,9},
         {Story::Elves,22,JourneyClock::elfStarSeated+9.}}};
     for(int n=0;n<36*int(cuts.size());n++){
         int k=n/36;int j=n%36;auto shot=cuts[k];
-        auto shotSeed=[&](Demo d){return d.photo==3?10u:d.photo==23?23u:d.photo==22?fireSeed:d.photo==21?roofSeed:43u;};
+        auto shotSeed=[&](Demo d){return d.photo==22?fireSeed:d.photo==21?roofSeed:d.seed;};
         game.clock.now={{shot.story,shot.photo,shotSeed(shot)},shot.t-1.1+j/12.,0};
         game.clock.fading=j>=29&&k+1<int(cuts.size());
         if(game.clock.fading){

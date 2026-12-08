@@ -22,12 +22,13 @@ struct ParcelVisit {
         auto m=line(t);Rig r(who?Claudia:6,m.p,m.yaw);
         float dip=who?curve(t,8.15f,10.08f)*(1-curve(t,10.38f,12.65f)):
                       curve(t,7.95f,10.0f)*(1-curve(t,10.39f,12.56f));
-        float walk=sat(len(line(t+.05f).p-line(t-.05f).p)*11.f),arm=std::sin(t*2*pi/.94f+who)*walk;
+        auto gait=walkStyle(r.id,s.seed,!who);
+        float walk=sat(len(line(t+.05f).p-line(t-.05f).p)*11.f),arm=gait.sway*gait.beat(t,walk);
         float thanks=curve(t,14.92f,15.42f)*(1-curve(t,15.78f,16.39f));
-        r.begin(r.local(step(line,t,0,.94f,.102f)),r.local(step(line,t,1,.94f,.102f)),.045f+.70f*dip,
+        r.begin(r.local(walkSole(line,t,0,gait,.102f)),r.local(walkSole(line,t,1,gait,.102f)),.045f+.70f*dip,
                 .08f+.68f*dip+.09f*thanks,.056f*arm,
                 .22f*curve(t,6.4f,7.8f)*(1-curve(t,16.7f,18.f))*(who?1.f:-1.f),
-                .03f+.46f*dip+.27f*thanks,.6f*arm);
+                .03f+.46f*dip+.27f*thanks,.6f*arm,walk);
         return r;
     }
     V basket(const Rig& r)const{return r.world((r.shoulder(0)+r.shoulder(1))*.5f+V{0,-.37f,.235f});}
@@ -67,7 +68,8 @@ struct ParcelVisit {
         float hold=who?0.f:1-curve(t,6.74f,7.23f);
         hold+=curve(t,8.20f,10.05f)*(who?1-curve(t,14.50f,15.30f):1);
         bool take=who||t>=8.f;
-        float beat=walkBeat(t,.94f,sat(len(route(who,t+.05f).p-route(who,t-.05f).p)*11.f));
+        auto gait=walkStyle(r.id,s.seed,!who);
+        float beat=gait.arm*gait.beat(t,sat(len(route(who,t+.05f).p-route(who,t-.05f).p)*11.f));
         for(int k=0;k<2;k++){
             V rest=r.walkHand(k,beat);
             V center=who?boxes[1]:boxes[0];

@@ -62,7 +62,7 @@ inline void perform(const Scene& s,std::vector<Draw>& out){
         r.x=r.x*part.growth;r.y=r.y*part.growth;r.z=r.z*part.growth;
         snow.pose.bones[k]=attach(pins[k],part.at*(1/size),r);}
     out.push_back(snow);
-    auto a=builder(0,t,origin),b=builder(1,t,origin);a.emit(out);b.emit(out);
-    if(t>=gameStart)passBall(t,origin,a,b,out);
+    if(s.time>=gameStart)game::draw(game::yardPitch(origin,s.seed),s.time-gameStart,out);
+    else {auto a=builder(0,t,origin,s.seed),b=builder(1,t,origin,s.seed);a.emit(out);b.emit(out);}
 }
 }

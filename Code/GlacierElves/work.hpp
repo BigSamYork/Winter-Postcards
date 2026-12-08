@@ -1,5 +1,6 @@
 #pragma once
 #include "../RibbonRink/skating.hpp"
+#include "../WinterJourney/Cast/walk_style.hpp"
 
 namespace workshop {
 using namespace rink;
@@ -165,12 +166,14 @@ inline Mark sewingMark(float clock,int who){
     }
     return blendMark(m,normal,fade(clock,beforeStop(24)+29.f,beforeStop(24)+31.f));
 }
-inline V sewingFoot(float clock,int who,int foot){
-    constexpr float period=.68f,stance=.58f;
-    float phase=clock/period+foot*.5f+who*.29f;phase-=std::floor(phase);
-    float at=clock+(.5f*stance-phase)*period,f=sat((phase-stance)/(1-stance));
-    auto sole=[&](float c){auto m=sewingMark(c,who);return m.p+ry(m.angle)({foot?-.068f:.068f,0,0});};
-    V p=sole(at+period*ease(f));p.y=std::min(.062f,.30f*len(sole(at+period)-sole(at)))*std::sin(pi*f);
+inline Mark floorMark(float clock,int who){
+    return clock>=beforeStop(24)&&clock<showTime(24)?sewingMark(clock,who):layout(blockingTime(clock),who);
+}
+inline V floorStep(float clock,int who,int foot,const postcard_walk::Style& gait){
+    auto step=gait.step(clock,foot);
+    auto sole=[&](float c){auto m=floorMark(c,who);return m.p+ry(m.angle)({foot?-.068f:.068f,0,0});};
+    V p=sole(step.mark+gait.period*ease(step.swing));
+    p.y=std::min(gait.lift,.30f*len(sole(step.mark+gait.period)-sole(step.mark)))*std::sin(pi*step.swing);
     return p;
 }
 inline float workLevel(float clock,float t,int who){
@@ -179,11 +182,20 @@ inline float workLevel(float clock,float t,int who){
 }
 inline V transferGrip(const Ladder& l){return l.at(1.14f,.132f,.174f);}
 inline int starHand(int who){return who?1:0;}
-inline Elf elf(const Bind& j,float t,int who,V exchangePoint,int station=-1,float beat=0,float clock=-1){
+inline Elf elf(const Bind& j,float t,int who,V exchangePoint,int station=-1,float beat=0,float clock=-1,uint32_t seed=0){
     Elf e;auto m=layout(t,who);Ladder l=ladder(t);
     bool high=onLadder(t,who);float level=workLevel(clock,t,who);
     int stitching=sewing(clock,who);bool floorRun=clock>=beforeStop(24)&&clock<showTime(24);
     if(floorRun)m=sewingMark(clock,who);
+    // Rungs, brace marks, and the coordinated four-hand ladder carry are a
+    // different choreography. Use the independent show clock only on the free floor.
+    bool freeFloor=clock>=0&&t<(who?32.8f:27.f);
+    auto gait=postcard_walk::style(postcard_walk::Kind::Elf,who+43,seed);
+    float swinging=0;
+    if(freeFloor){
+        float speed=sat(len(floorMark(clock+.05f,who).p-floorMark(clock-.05f,who).p)/.075f);
+        swinging=gait.arm*gait.beat(clock,speed);
+    }
     V foot[2];float outside=stagedWorkshop?.32f:.115f;
     if(high){
         for(int k=0;k<2;k++){
@@ -198,9 +210,7 @@ inline Elf elf(const Bind& j,float t,int who,V exchangePoint,int station=-1,floa
         m.p=(foot[0]+foot[1])*.5f+l.radial*(.074f*ease(level));
         m.angle=bearing(l.radial*(-1));m.p.y=0;
     }else for(int k=0;k<2;k++){
-        foot[k]=groundStep(t,who,k);
-        if(floorRun){float u=fade(clock,beforeStop(24),beforeStop(24)+.45f)*(1-fade(clock,showTime(24)-.45f,showTime(24)));
-            foot[k]=mix(foot[k],sewingFoot(clock,who,k),u);}
+        foot[k]=freeFloor?floorStep(clock,who,k,gait):groundStep(t,who,k);
     }
     auto local=[&](V p){return ry(-m.angle)(p-m.p);};
     auto global=[&](V p){return m.p+ry(m.angle)(p);};
@@ -227,7 +237,7 @@ inline Elf elf(const Bind& j,float t,int who,V exchangePoint,int station=-1,floa
     }
     float carry=fade(t,67.5f,69.7f)*(1-fade(t,89.3f,90.9f))+fade(t,161.2f,163.7f);
     float brace=(who?fade(t,31.2f,32.8f)*(1-fade(t,66,69)):fade(t,88.9f,91.6f)*(1-fade(t,dismount,dismount+3)));
-    float fs=(foot[0].y+foot[1].y)*.5f;
+    float fs=(foot[0].y+foot[1].y)*(freeFloor?.12f:.5f);
     float support=std::max(carry,brace);
     float lean=.045f+.18f*reach+.43f*ease(level)+.10f*support+.27f*crouch;
     if(stagedWorkshop)lean+=(high?.31f*reach:0)+.16f*support;
@@ -274,7 +284,7 @@ inline Elf elf(const Bind& j,float t,int who,V exchangePoint,int station=-1,floa
     for(int k=0;k<2;k++){
         int id=6+k*6;float s=k?-1.f:1.f;
         V shoulder=bones[1](j[id]);
-        V end=shoulder+V{.059f*s,-.273f+.015f*std::cos(t*1.12f+k),.093f};
+        V end=shoulder+V{.059f*s,-.273f+.015f*std::cos(t*1.12f+k),.093f+s*.060f*swinging};
         V pouch=bones[0](hip+V{s*.109f,.041f,.102f});
         e.pouch[k]=global(pouch);
         if(high){
@@ -316,13 +326,13 @@ inline Frame garland(V a,V b,const Station& s,float fullness){
     if(dot(outward,s.first)<0)outward=outward*(-1);
     return {{(b-a)*(1/len(d)),V{0,fullness,0},outward*fullness},a};
 }
-inline std::array<Pose,3> poses(const std::array<Bind,2>& cast,float clock,std::array<Elf,2>& workers){
+inline std::array<Pose,3> poses(const std::array<Bind,2>& cast,float clock,std::array<Elf,2>& workers,uint32_t seed=0){
     std::array<Pose,3> result{};
     float t=blockingTime(clock);
     V exchange=transferGrip(ladder(t));
     for(int i=0;i<2;i++){
         int s=visitStation(clock,i);float beat=s<0?0:clock-visitStart(stations[s].visit);
-        workers[i]=elf(cast[i],t,i,exchange,s,beat,clock);
+        workers[i]=elf(cast[i],t,i,exchange,s,beat,clock,seed);
     }
     if(elfJobs==15&&t>=125&&t<130.7f){
         // Solve the common socket inside BOTH arm-reach volumes; the two
