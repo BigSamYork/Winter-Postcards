@@ -25,7 +25,7 @@ inline void placeStars(const Scene&s,Draw& d,std::vector<Draw>* props){
             V tangent=ry(star.pose.yaw-p.yaw)({1,0,0});
             V src=unit(grip-w),forward=unit(k?approach-tangent*.72f+V{0,-.20f,0}:approach+V{0,-.55f,0});
             if(k&&s.plate==29&&s.crossing)
-                forward=unit(approach*.65f-tangent+V{0,.72f,0});
+                forward=unit(approach*1.14f-tangent*.48f+V{0,-.48f,0});
             Rot palm=aim(carryPalm(src),unit(mix(carryPalm(src),forward,lift)))*carryPalm;
             palm=aim(palm(src),unit(mix(palm(src),old(src),release)))*palm;
             V carry=h+V{side*.13f,-.38f,.29f};

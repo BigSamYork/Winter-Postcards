@@ -2,7 +2,7 @@ name: Native macOS
 on:
   workflow_dispatch:
   push:
-    tags: ['v*']
+    branches: ['content/1.*']
 permissions:
   contents: read
 concurrency:

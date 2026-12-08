@@ -13,7 +13,7 @@
 #include <vector>
 
 namespace {
-constexpr int w=640,h=300;
+constexpr int w=640,h=300,cols=6,rows=7;
 using Pixels=std::vector<uint8_t>;
 struct Probe {
     id<MTLTexture> output;
@@ -51,7 +51,7 @@ int different(const Pixels& a,const Pixels& b,int threshold) {
     return count;
 }
 void saveSheet(const Pixels& pixels,NSURL *url){
-    constexpr int width=4*w/2,height=6*h/2;
+    constexpr int width=cols*w/2,height=rows*h/2;
     NSData *data=[NSData dataWithBytes:pixels.data() length:pixels.size()];
     CGDataProviderRef provider=CGDataProviderCreateWithCFData((__bridge CFDataRef)data);
     CGColorSpaceRef colors=CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
@@ -106,15 +106,17 @@ int main(int argc,char **argv) {
             }
             Probe probe(device,app.resourceURL);
             struct Cue{int story,plate;double t;unsigned seed;};
-            const Cue cues[]={{0,19,15,43},{1,23,19.09,23},{2,4,13,43},{3,29,2.71,43},{4,29,12,43},
+            std::vector<Cue> cues={{0,19,15,43},{1,23,19.09,23},{2,4,13,43},{3,29,2.71,43},{4,29,12,43},
                 {5,11,4.97,43},{6,5,23.1,43},{7,25,19.46,43},{8,28,8.96,43},{9,24,1.7,43},
                 {10,26,.48,43},{11,26,12,43},{12,4,6,43},{13,14,12,43},{14,4,4.3,43},
                 {15,13,15,43},{16,22,128.2,43},{17,11,13,43},{18,21,4.7,43},{19,11,7.8,43},
                 {20,30,8.3,43},{21,31,12.85,43},{22,20,12,43}};
-            Pixels sheet(4*(4*w/2)*(6*h/2),0);
+            cues.push_back({1,29,17.,23});
+            for(int plate:{1,2,3,5,6,7,8,9,10,12,14,15,16,17,18,20,21})cues.push_back({0,plate,7.8,43});
+            Pixels sheet(4*(cols*w/2)*(rows*h/2),0);int slot=0;
             for(auto c:cues) @autoreleasepool {
                 auto a=probe.sample(c.story,c.plate,c.t,c.seed);
-                auto b=probe.sample(c.story,c.plate,c.t+.6,c.seed);
+                auto b=probe.sample(c.story,c.plate,c.t+(c.story?.6:3.7),c.seed);
                 int motion=different(a,b,1),contrast=0;
                 if(c.story) {
                     auto empty=probe.sample(0,c.plate,c.t,c.seed);
@@ -122,8 +124,9 @@ int main(int argc,char **argv) {
                 }
                 std::printf("story %d plate %d: changed %d pixels, %d versus quiet\n",c.story,c.plate,motion,contrast);
                 for(int y=0;y<h/2;y++)for(int x=0;x<w/2;x++)
-                    std::memcpy(&sheet[4*((y+(c.story/4)*(h/2))*(4*w/2)+x+(c.story%4)*(w/2))],
+                    std::memcpy(&sheet[4*((y+(slot/cols)*(h/2))*(cols*w/2)+x+(slot%cols)*(w/2))],
                                 &a[4*(y*2*w+x*2)],4);
+                ++slot;
                 if(motion<4||(c.story&&contrast<12))throw std::runtime_error("Missing or static postcard performance");
             }
             saveSheet(sheet,[NSURL fileURLWithPath:[NSString stringWithUTF8String:argv[3]]]);
@@ -132,7 +135,7 @@ int main(int argc,char **argv) {
             if(different(a,probe.pixels(),0)!=0)throw std::runtime_error("Paused frame changed");
             probe.show.key('P');probe.show.key('N');probe.show.frame(3,probe.output);
             if(different(a,probe.pixels(),8)<1000)throw std::runtime_error("Next card did not render");
-            std::printf("Renderer smoke: 23 live stories on %s\n",device.name.UTF8String);
+            std::printf("Renderer smoke: all %zu regular postcards (23 live stories) on %s\n",cues.size(),device.name.UTF8String);
         }catch(const std::exception& e){std::fprintf(stderr,"%s\n",e.what());return 1;}
     }
 }

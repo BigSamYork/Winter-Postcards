@@ -3,7 +3,6 @@ on:
   workflow_dispatch:
   push:
     branches: ['content/1.*']
-    tags: ['v*']
 permissions:
   contents: read
 jobs:

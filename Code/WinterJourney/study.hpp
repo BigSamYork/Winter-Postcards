@@ -38,6 +38,25 @@ inline void checkShow(const std::filesystem::path& dir){
     Journey game(nullptr,1280,600);game.init(2033);game.backgroundLife=false;
     log<<"GPU: "<<fs::path(game.gpu).u8string()<<", "<<game.samples<<"x geometry MSAA\n"<<std::flush;
     for(int i:sets)check(bool(game.plates.at(i).color),"Automatic route references a missing photo");
+    game.backgroundLife=true;
+    for(int plate:{4,2,26,29}){
+        Story host=plate==4?Story::Nativity:Story::Quiet;unsigned seed=0;
+        if(plate!=4){
+            while(seed<4096&&visits({host,plate,0,seed,lensFor(plate)}).cast!=Guest::Nativity)++seed;
+            check(seed<4096,"Missing Nativity cameo");
+        }
+        Playing p{{host,plate,seed},arrivalStart(seed)+15.};
+        p.bearStart=0;game.postcard(p,128);
+        bool crib=false,lamb=false;
+        for(const auto& d:game.actorsHere){
+            crib|=d.group==Group::Cast&&d.model==11;lamb|=d.group==Group::Cast&&d.model==13;
+            check(d.group!=Group::Wildlife||(d.model!=fauna::Hind&&d.model!=fauna::Calf&&d.model!=fauna::Harnessed&&
+                  d.model!=fauna::Sow&&d.model!=fauna::Cub),"Reindeer or bear in a rendered manger scene");
+        }
+        check(crib&&lamb,"Wildlife exclusion inadvertently removed the Nativity");
+    }
+    game.backgroundLife=false;
+    log<<"Primary manger and three rendered guest mangers: crib and lamb present; no reindeer or bears, including a forced bear request.\n";
     {
         std::vector<unsigned char> feet(1280*600);size_t planted=0;
         for(unsigned seed:{4u,23u,43u})for(int frame=0;frame<120*20;frame++){

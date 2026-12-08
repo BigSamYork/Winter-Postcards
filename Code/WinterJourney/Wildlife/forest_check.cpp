@@ -97,10 +97,12 @@ void checkPaths(bool soles,bool meadowOnly){
                                 V toe{.04f,0,.15f};
                                 maxStamp=std::max(maxStamp,len(site(a,b,pad+toe)-
                                     (foot.sole+ry(foot.yaw)(toe*a.scale))));
-                                if(n==29&&!layout)for(V hearth:{V{1043,451,0},V{230,457,0}})
+                                if(n==29&&!layout)for(auto shelf:{std::array<float,4>{166,275,388,397},{647,712,370,384}})
                                     for(float z:{-.10f,.22f})for(float x:{-.11f,.11f}){
                                         auto xy=s.cam.project(site(a,b,pad+V{x,0,z}));
-                                        float separation=std::hypot((xy.x-hearth.x)/49,(xy.y-hearth.y)/10);
+                                        float scale=.39f*(shelf[3]-245)/211.f;
+                                        float separation=std::hypot((xy.x-std::clamp(xy.x,shelf[0],shelf[1]))/(124*scale),
+                                                                    (xy.y-std::clamp(xy.y,shelf[2],shelf[3]))/(38*scale));
                                         if(separation<minHearth){minHearth=separation;hearthWhen=float(s.time);hearthGuest=cross;}
                                     }
                             }
