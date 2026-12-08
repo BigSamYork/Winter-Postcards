@@ -1,10 +1,10 @@
 # Winter Postcards
 
-Winter Postcards is a silent, offline holiday show and Windows screensaver. A family of polar bears plays on the ice, skaters circle a forest pond, and Santa crosses a canyon above a moving river. The player shuffles 30 photographic settings and keeps the animation moving through scene changes.
+Winter Postcards is a silent, offline holiday show and screensaver for Windows and Mac. A family of polar bears plays on the ice, skaters circle a forest pond, and Santa crosses a canyon above a moving river. The player shuffles 30 photographic settings and keeps the animation moving through scene changes.
 
 **[Windows player (.exe)](https://github.com/BigSamYork/Winter-Postcards/releases/download/v1.4.4/WinterPostcards.exe)** · **[Windows screensaver (.scr)](https://github.com/BigSamYork/Winter-Postcards/releases/download/v1.4.4/WinterPostcards.scr)**. Download either file directly; there is no ZIP to extract. Double-click the EXE to play, or right-click the SCR and select **Install**. No internet connection or speakers are needed for playback. Requires Windows 10/11 x64 and a Direct3D 11 feature-level 11.0 hardware driver.
 
-**[Mac player (.app ZIP)](https://github.com/BigSamYork/Winter-Postcards/releases/download/macos-v1.4.3-1/WinterPostcards-macOS-universal-player.zip)** · **[Mac screensaver (.saver ZIP)](https://github.com/BigSamYork/Winter-Postcards/releases/download/macos-v1.4.3-1/WinterPostcards-macOS-universal-screensaver.zip)**. Universal builds for Apple silicon and Intel, macOS 13 or later with Metal. Extract only the one you want. The Mac bundles are ad-hoc signed, not notarized. See [Mac installation, controls and build instructions](macos/README.md).
+**[Mac player (.app ZIP)](https://github.com/BigSamYork/Winter-Postcards/releases/download/macos-v1.4.4-1/WinterPostcards-macOS-universal-player.zip)** · **[Mac screensaver (.saver ZIP)](https://github.com/BigSamYork/Winter-Postcards/releases/download/macos-v1.4.4-1/WinterPostcards-macOS-universal-screensaver.zip)**. Universal preview builds for macOS 13 or later with Metal. The app, saver and all 23 live stories were tested on Intel; the Apple silicon slice was compiled and verified in each archive, but GitHub could not allocate an ARM runner for playback testing. The bundles are ad-hoc signed, not notarized. See [Mac installation, controls and build instructions](macos/README.md).
 
 | Key | Action |
 |---|---|
@@ -17,7 +17,7 @@ Winter Postcards is a silent, offline holiday show and Windows screensaver. A fa
 | G | Toggle garage-door framing: 200 black rows above the active 1280 x 600 picture on a 1280 x 800 projector |
 | Esc | Exit |
 
-Use `/w` to open a window or `/garage` to start the full-screen projector layout. Scenes can recur; the player does not shut down at four hours. The program and screensaver each contain the full show and the software and media notices.
+Use `/w` or `/garage` on Windows, or `--window` or `--garage` on Mac. Scenes can recur; the player does not shut down at four hours. The program and screensaver each contain the full show and the software and media notices.
 
 In [1.4.4](https://github.com/BigSamYork/Winter-Postcards/releases/tag/v1.4.4), the elves decorate the fir all the way down with glass, ribbon, candy canes, bells and 202 lamps. Yellowstone's waterfall drops into moving mist and the river follows the canyon bends. The meadow fire sits on a distant snow shelf and the shoppers have separate routes. Watch the builders crouch to roll snow, admire their snowman and start a playful snowball fight. All sleds descend the same way; a rider who stops hauls the sled back uphill. The baby in the manger has a photo-textured face on infant-age geometry.
 

@@ -52,12 +52,10 @@ The [native build workflow](../.github/workflows/macos.yml) builds on Intel
 and tests the same archives on Apple silicon. The existing [software and
 artwork terms](../ASSET-NOTICES.md) also apply on Mac.
 
-Maintainers can run that workflow manually against the published Windows
-release tag with **publish** selected. The release step checks the archived
-digests and does not replace existing downloads. If GitHub cannot allocate
-an ARM runner, an Intel-tested universal build is labeled as a preview;
-an actual renderer or bundle test failure prevents publication.
-If GitHub cancels a queued runner and skips the release job, a maintainer
-can dispatch **publish** from `main` with **verified_run** set to that
-tag's run ID. It promotes the existing checked archives without rebuilding
-them and applies the same source, runtime-test and checksum requirements.
+Maintainers run the workflow on the matching published Windows release tag.
+CI builds and tests with read-only repository permissions; an authorized
+maintainer publishes the two ZIPs from that run, not freshly repackaged copies.
+Check the source SHA, `SHA256SUMS`, signatures and published asset digests.
+If GitHub cannot allocate an ARM runner, label an Intel-tested universal build
+as a preview and disclose the missing hardware test. An actual rendering or
+bundle failure is not a capacity issue.
