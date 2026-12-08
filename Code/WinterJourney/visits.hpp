@@ -52,11 +52,11 @@ inline Visits visits(const Scene& s){
     Guest pool[8];unsigned count=0;
     auto add=[&](Guest g){pool[count++]=g;};
     if(s.plate==2||s.plate==29||s.plate==26||s.plate==4){
-        if(s.story!=Story::Deer&&s.story!=Story::Bears){add(Guest::Deer);if(s.story!=Story::Nativity)add(Guest::Bears);}
+        if(s.story!=Story::Deer&&s.story!=Story::Bears&&s.story!=Story::Nativity){add(Guest::Deer);add(Guest::Bears);}
         if(s.story!=Story::Yeti)add(Guest::Yeti);
     }
     if(s.plate==29||s.plate==26||(s.plate==4&&s.story==Story::Snowman)){add(Guest::Elves);}
-    if((s.plate==29||s.plate==26||s.plate==2)&&s.story!=Story::Bears){add(Guest::Nativity);}
+    if((s.plate==29||s.plate==26||s.plate==2)&&s.story!=Story::Bears&&s.story!=Story::Deer){add(Guest::Nativity);}
     if((s.plate==24&&s.story==Story::Express)||(s.plate==29&&s.story==Story::Snowballs)){add(Guest::Cutter);add(Guest::Sled);}
     if(count)v.cast=pool[shuffleKey(ticket)%count];
     if(s.plate==2&&v.cast!=Guest::None)v.fire={}; // one narrow patch of approved snow

@@ -14,21 +14,17 @@ inline const char* title(Story s){
 class Route {
     uint32_t key,index=0,round=0;int previous=-1;std::vector<Card> deck;
     void deal(){
-        int canyon[]={5,6,7,8,9,15};int vista[]={1,3,10,12,14,16,17,18,19,20,21};
         uint32_t r=round++;
         deck={{Story::Bears,23},{Story::Deer,4},{Story::Snowballs,29},{Story::Santa,11},
               {Story::Rink,13},{Story::Elves,22},{Story::Express,24},{Story::Market,25},
               {Story::Wreath,28},{Story::Cutter,26},{Story::Sled,26},{Story::Snowman,4},
               {Story::Nativity,4},{Story::Gifts,11},{Story::Sleigh,5},{Story::Owl,14},{Story::Lantern,11},
-              {Story::Quiet,canyon[(r+key%6)%6]},{Story::Quiet,vista[(r*3+key%11)%11]},
-              {Story::Quiet,vista[(r*3+key%11+3)%11]},{Story::Quiet,vista[(r*3+key%11+7)%11]},
-              {Story::Quiet,2},{Story::Quiet,20},{Story::Quiet,19},{Story::Pond,30},{Story::Village,31},{Story::ShoreSkate,20}};
-        if(r%2==0)deck.push_back({Story::Yeti,29});
-        if(r%2==1)deck.push_back({Story::Bears,29}); // Treeline visit, not trees on the Arctic sea ice.
-        if(r%2==1)deck.push_back({Story::Peek,21});
+              {Story::Pond,30},{Story::Village,31},{Story::ShoreSkate,20},{Story::Yeti,29},{Story::Bears,29},{Story::Peek,21}};
+        for(int plate:{1,2,3,5,6,7,8,9,10,12,14,15,16,17,18,19,20,21})
+            deck.push_back({Story::Quiet,plate});
         std::mt19937 rng(shuffleKey(key^r));
         do{std::shuffle(deck.begin(),deck.end(),rng);
-            if(!r)std::iter_swap(deck.end()-1,std::find_if(deck.begin(),deck.end(),[](Card c){return c.story==Story::Bears;}));
+            if(!r)std::iter_swap(deck.end()-1,std::find_if(deck.begin(),deck.end(),[](Card c){return c.story==Story::Bears&&c.plate==23;}));
         }while(setting(deck.back().plate)==previous||std::adjacent_find(deck.begin(),deck.end(),[](Card a,Card b){return setting(a.plate)==setting(b.plate);})!=deck.end());
     }
 public:

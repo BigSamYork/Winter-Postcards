@@ -1,6 +1,6 @@
-Winter Postcards 1.4.4 - distribution notices
+Winter Postcards 1.4.5 - distribution notices
 
-Source and individual credits: https://github.com/BigSamYork/Winter-Postcards/tree/v1.4.4
+Source and individual credits: https://github.com/BigSamYork/Winter-Postcards/tree/v1.4.5
 
 MIT License
 

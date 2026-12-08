@@ -25,22 +25,23 @@ float3 yellowstoneWater(float3 base,float2 uv,float wet,float t){
         float descent=sqrt(1.+h*.042)-1.;
         float2 bend=yellowBend(p.y);
         float scale=lerp(1.,.55,saturate((p.y-377.)/222.));
-        float3 sheet=canyonWave(float2(2.4*p.x+1.9*sin(.028*h),descent*111.-26.*t));
-        float3 threads=canyonWave(float2(4.7*p.x+2.6*sheet.g,descent*186.-43.*t+79.));
+        // All layers travel an integer number of wrapped 256-texel tiles in
+        // 32 seconds. Nothing rewinds or fades when the phase rolls over.
+        float phase=frac(t/32.),travel=256.*phase;
+        float3 sheet=canyonWave(float2(2.4*p.x+1.9*sin(.028*h),descent*111.-3.*travel));
+        float3 threads=canyonWave(float2(4.7*p.x+2.6*sheet.g,descent*186.-5.*travel+79.));
         float2 bed=float2((p.x-bend.x)*scale,158.*log(1.+max(0.,p.y-375.)/126.));
-        float3 swell=canyonWave(bed*float2(1.35,1.05)+float2(61.,-9.*t));
-        float3 riffle=canyonWave(bed*float2(2.1,2.4)+2.4*swell.rg+float2(-93.,-19.*t));
+        float3 swell=canyonWave(bed*float2(1.35,1.05)+float2(61.,-travel));
+        float3 riffle=canyonWave(bed*float2(2.1,2.4)+2.4*swell.rg+float2(-93.,-2.*travel));
         float2 run=normalize(float2(bend.y,1.));
         float2 velocity=lerp(float2(.38*sheet.g,17.+45.*descent),run*(9.+.096*max(0.,p.y-375.)),river);
-        float3 churn=canyonWave(float2((p.x-608.)*.91,h*.80)-t*float2(1.5,6.1)+sheet.rg);
+        float3 churn=canyonWave(float2((p.x-608.)*.91+6.*sin(6.2831853*phase),h*.80-travel)+sheet.rg);
         velocity=lerp(velocity,float2((p.x-607.)*.18+churn.g*1.6,4.+4.8*churn.r),plume*.93);
         float2 refraction=lerp(float2(.90*sheet.g+threads.r*.48,2.*sheet.r),float2(swell.g*2.7,riffle.g*1.6),river);
-        float f=frac(.96*t+.12*lerp(sheet.b,swell.b,river)),g=frac(f+.5);
-        float2 a=refraction+(.5-f)*velocity,b=refraction+(.5-g)*velocity;
-        a*=min(1.,room*rsqrt(max(.0001,dot(a,a))));
-        b*=min(1.,room*rsqrt(max(.0001,dot(b,b))));
-        float3 src=lerp(tex.SampleGrad(linearClamp,uv+a/dim,dx,dy).rgb,
-                        tex.SampleGrad(linearClamp,uv+b/dim,dx,dy).rgb,smoothstep(0.,1.,abs(2*f-1)));
+        float offset=lerp(.14*sheet.g+.06*threads.r,.17*swell.g+.08*riffle.r,river);
+        float2 shift=refraction+offset*velocity;
+        shift*=min(1.,room*rsqrt(max(.0001,dot(shift,shift))));
+        float3 src=tex.SampleGrad(linearClamp,uv+shift/dim,dx,dy).rgb;
         float energy=lerp(.30*sheet.r+.13*threads.g,.25*swell.r+.14*riffle.r,river);
         float foam=plume*saturate(.49+.38*churn.r+.20*sheet.g);
         float3 motion=src*exp2(energy*(1.-.55*plume))+float3(.031,.048,.057)*foam;

@@ -1,0 +1,43 @@
+name: Native Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: ['content/1.*']
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build and verify Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Restore approved artwork and compile the live show
+        shell: pwsh
+        run: |
+          $inputExe = Join-Path $env:RUNNER_TEMP 'art-input.exe'
+          curl.exe --fail --location --retry 3 --output $inputExe https://github.com/BigSamYork/Winter-Postcards/releases/download/v1.4.4/WinterPostcards.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B tools/restore_assets.py $inputExe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\build.cmd
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $exe = Get-Item .\out\WinterPostcards.exe
+          $scr = Get-Item .\out\WinterPostcards.scr
+          $sha = (Get-FileHash $exe.FullName).Hash.ToLowerInvariant()
+          if ($sha -ne (Get-FileHash $scr.FullName).Hash.ToLowerInvariant() -or $exe.VersionInfo.ProductVersion -ne '1.4.5') {
+            throw 'Unexpected release version or differing player and saver'
+          }
+          "$sha  WinterPostcards.exe`n$sha  WinterPostcards.scr" | Set-Content -Encoding ascii .\out\SHA256SUMS
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: windows-x64
+          path: |
+            out/WinterPostcards.exe
+            out/WinterPostcards.scr
+            out/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7

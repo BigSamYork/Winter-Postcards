@@ -7,6 +7,8 @@ if not defined VSROOT (echo MSVC x64 and a Windows SDK are required. & exit /b 1
 call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 set "out=..\..\out"
 if not exist "%out%" mkdir "%out%" || exit /b 1
+cl /nologo /std:c++17 /O2 /EHsc check_route.cpp /Fo"%out%\route.obj" /Fe"%out%\check_route.exe" || exit /b 1
+"%out%\check_route.exe" || exit /b 1
 cl /nologo /std:c++17 /O2 /EHsc Cast\check_parcel.cpp /Fo"%out%\parcel.obj" /Fe"%out%\check_parcel.exe" || exit /b 1
 "%out%\check_parcel.exe" || exit /b 1
 fxc /nologo /Ges /O3 /T vs_5_0 /E quadVS /Fo ..\RibbonRink\Build\quadVS.cso ..\RibbonRink\rink.hlsl || exit /b 1

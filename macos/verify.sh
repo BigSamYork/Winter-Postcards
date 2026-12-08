@@ -4,7 +4,7 @@ dist="$(cd "${1:?usage: verify.sh ARCHIVE_DIRECTORY}" && pwd)"
 stage="$(mktemp -d "${TMPDIR:-/tmp}/wp-mac-verify.XXXXXXXX")"
 trap '/usr/bin/find "$stage" -depth -delete' EXIT
 (cd "$dist" && shasum -a 256 -c SHA256SUMS)
-xcrun clang++ -std=c++17 -mmacosx-version-min=13.0 "$(dirname "$0")/tests/clock.cpp" -o "$stage/clock"
+xcrun clang++ -std=c++17 -mmacosx-version-min=13.0 "$(dirname "$0")/../Code/WinterJourney/check_route.cpp" -o "$stage/clock"
 "$stage/clock"
 for kind in player screensaver; do
     ditto -x -k "$dist/WinterPostcards-macOS-universal-$kind.zip" "$stage"

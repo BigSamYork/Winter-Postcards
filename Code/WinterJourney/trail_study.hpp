@@ -41,8 +41,10 @@ inline void checkVisitors(std::ostream& log){
     JourneyClock q(43);q.now={{Story::Nativity,4,43},10,5};q.call(Story::Bears);
     verify(q.bearPending&&q.now.bearStart<0,"Manual bear call over Nativity");
     for(unsigned i=0;i<4096;i++){
-        verify(visits({Story::Nativity,4,0,i,lensFor(4)}).cast!=Guest::Bears,"Automatic bear at Nativity");
-        verify(visits({Story::Bears,29,0,i,lensFor(29)}).cast!=Guest::Nativity,"Nativity on a bear card");
+        auto manger=visits({Story::Nativity,4,0,i,lensFor(4)}).cast;
+        verify(manger!=Guest::Bears&&manger!=Guest::Deer,"Wild bear or reindeer at the Nativity");
+        for(auto wildlifeStory:{Story::Bears,Story::Deer})for(int host:{2,26,29})
+            verify(visits({wildlifeStory,host,0,i,lensFor(host)}).cast!=Guest::Nativity,"Nativity on a bear or deer card");
         if(visits({Story::Quiet,2,0,i,lensFor(2)}).cast==Guest::Nativity){
             q.now={{Story::Quiet,2,i},7,5};q.dispatchCalls();
             verify(q.bearPending&&q.now.bearStart<0,"Manual bear call over a background manger");

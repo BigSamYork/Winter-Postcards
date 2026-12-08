@@ -14,7 +14,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-VERSION = "1.4.4"
+VERSION = "1.4.5"
 ARCHES = ("arm64", "x86_64")
 SHADERS = (102,103,104,105,106,112,113,115,122,123,125,126,127,151)
 FRAMEWORKS = ("AppKit","Metal","MetalKit","QuartzCore","ImageIO","CoreGraphics","Foundation")
@@ -43,7 +43,7 @@ def bundle(path, executable, resources, saver):
         "CFBundleExecutable":executable.name,
         "CFBundleIdentifier":"com.github.BigSamYork.WinterPostcards."+("saver" if saver else "player"),
         "CFBundlePackageType":"BNDL" if saver else "APPL",
-        "CFBundleVersion":"14401", "CFBundleShortVersionString":VERSION, "LSMinimumSystemVersion":"13.0",
+        "CFBundleVersion":"14501", "CFBundleShortVersionString":VERSION, "LSMinimumSystemVersion":"13.0",
         "NSHighResolutionCapable":True,
         "NSHumanReadableCopyright":"See distribution-notices.txt in Contents/Resources."
     }
